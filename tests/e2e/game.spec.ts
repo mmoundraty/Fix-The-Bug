@@ -78,6 +78,31 @@ for (const level of [14, 30]) {
   });
 }
 
+test('a bug that surfaces next to the open one leaves the work in hand alone', async ({ page, context }) => {
+  await stage(context, 'level=30');
+  await page.goto('/');
+  const files = page.getByLabel('Project').getByRole('listitem').getByRole('button');
+  const scan = page.getByRole('button', { name: 'Scan' });
+  await page.locator('[data-bug]').first().waitFor();
+  for (let i = 0; i < (await files.count()); i++) {
+    await files.nth(i).click();
+    const bug = page.locator('[data-bug]:not([data-type="corruption"]):not([data-type="syntax"]):not([data-state="fixed"])').first();
+    if (!(await bug.count())) continue;
+    if ((await bug.getAttribute('data-state')) !== 'open') await bug.getByRole('button').first().click();
+    await expect(bug).toHaveAttribute('data-state', 'open');
+    const known = await page.locator('[data-bug]').count();
+    // Lives only as long as the element does, exactly like half-finished work.
+    await bug.evaluate((el) => el.setAttribute('data-mine', ''));
+    await expect(scan).toBeEnabled({ timeout: 15_000 });
+    await scan.click();
+    await page.waitForTimeout(1000);
+    if ((await page.locator('[data-bug]').count()) === known) continue; // nothing was hiding here
+    await expect(page.locator('[data-bug][data-state="open"]')).toHaveAttribute('data-mine', '');
+    return;
+  }
+  throw new Error('No file had a hidden bug, so this proved nothing.');
+});
+
 test('two tabs share one company', async ({ context }) => {
   await stage(context, 'level=12');
   const [a, b] = [await context.newPage(), await context.newPage()];

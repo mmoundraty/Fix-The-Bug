@@ -51,7 +51,8 @@ export function Editor({ contract }: { contract: Contract }) {
           const bug = mine.find((b) => b.index === section.bug.index)!;
           line += (isFixed({ pending }, contract, bug) ? section.code.after : section.code.before).length + 1;
           return (
-            <div key={`${shape}${section.key}`}>
+            // Not `shape`: a bug that surfaces in this file must not rebuild the puzzle in the player's hands.
+            <div key={`${contract.seed}:${fileIndex}:${section.key}`}>
               <BugSection contract={contract} bug={bug} code={section.code} first={first} compact={compact} />
               <div className={css.gap} />
             </div>
