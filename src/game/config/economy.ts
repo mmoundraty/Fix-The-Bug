@@ -23,6 +23,8 @@ export const ECONOMY = {
 
   /** Combo multiplier gained per consecutive repair, up to the coffee tier's cap. */
   comboStep: 0.08,
+  /** On top of the coffee's own time, a streak waits this long per second a repair normally takes. */
+  comboMsPerParSecond: 1500,
 
   startMoney: 0,
   startTokens: 60,

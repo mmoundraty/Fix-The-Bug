@@ -42,6 +42,10 @@ export function addXp(world: World, ctx: Ctx, amount: number, emit: Emit): numbe
   return xp;
 }
 
+/** How long a streak waits for a repair of this kind. Slow puzzles get more time; with nothing in hand only the coffee counts. */
+export const comboWindow = (world: Pick<World, 'equipment'>, type: BugType | null) =>
+  EFFECTS.comboWindowMs[world.equipment.coffee]! + (type ? BUGS[type].parSeconds * ECONOMY.comboMsPerParSecond : 0);
+
 export function comboMultiplier(world: World): number {
   return Math.min(EFFECTS.comboCap[world.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, world.player.combo - 1));
 }

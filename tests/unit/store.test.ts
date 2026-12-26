@@ -120,3 +120,24 @@ describe('talking to the server', () => {
     expect(store.useGame.getState().snap.player.hotfix).toBeNull();
   });
 });
+
+it('shows a streak for exactly as long as the server keeps it', async () => {
+  const { store, table } = await veteran(60);
+  const { id } = table.world.contracts.find((c) => c.status === 'offered')!;
+  table.do({ type: 'accept', contractId: id });
+  const open = () => table.contract(id).bugs.filter((b) => b.status === 'open');
+  for (let i = 0; i < 2; i++) table.fix(table.contract(id), open()[0]!);
+  const { world, now } = table;
+  const kinds = [...new Map(open().map((b) => [b.type, b])).values()];
+  expect(kinds.length).toBeGreaterThan(1);
+  for (const bug of kinds) {
+    const state = { snap: toSnapshot(world, now), contractId: id, openBug: bug.index };
+    const ends = store.comboEnds(state);
+    for (const [at, combo] of [[ends - 1, 3], [ends + 1, 1]] as const) {
+      expect(store.comboNow(state, at), `${bug.type} on screen`).toBe(combo === 3 ? 2 : 0);
+      Object.assign(table, { world, now });
+      table.fix(table.contract(id), bug, at - now);
+      expect(table.world.player.combo, `${bug.type} on the server`).toBe(combo);
+    }
+  }
+});

@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { ECONOMY } from '@/game/config/economy';
 import { EFFECTS } from '@/game/config/equipment';
 import type { Command } from '@/game/engine/schema';
+import { comboWindow } from '@/game/engine/rewards';
 import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, hotfixEnds, newWorld } from '@/game/engine/world';
 import type { Bug, Contract, GameEvent, Snapshot } from '@/game/types';
@@ -347,12 +348,12 @@ export function repairBug(contract: Contract, bug: Bug, solution: unknown): Prom
 }
 export const setPartial = (key: string, value: number) => set({ partial: { key, value } });
 
-/** Combo as the server will count it; it lapses after the coffee's window. */
-export function comboNow({ snap }: Pick<GameState, 'snap'>, now = serverNow()): number {
-  const { combo, lastFixAt } = snap.player;
-  const window = EFFECTS.comboWindowMs[snap.equipment.coffee]! + 15_000;
-  return combo > 1 && lastFixAt !== null && now - lastFixAt < window ? combo : 0;
+/** When the streak lapses, as the server will count it for the bug in hand. */
+export function comboEnds(s: Pick<GameState, 'snap' | 'contractId' | 'openBug'>): number {
+  const inHand = currentContract(s)?.bugs.find((b) => b.index === s.openBug);
+  return (s.snap.player.lastFixAt ?? 0) + comboWindow(s.snap, inHand?.type ?? null);
 }
+export const comboNow = (s: Pick<GameState, 'snap' | 'contractId' | 'openBug'>, now = serverNow()) => (s.snap.player.combo > 1 && now < comboEnds(s) ? s.snap.player.combo : 0);
 export const comboPay = ({ snap }: Pick<GameState, 'snap'>, combo: number) => Math.min(EFFECTS.comboCap[snap.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, combo - 1));
 
 export async function signOutAndReload(): Promise<void> {

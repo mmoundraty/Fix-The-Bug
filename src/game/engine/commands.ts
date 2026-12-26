@@ -13,7 +13,7 @@ import { int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
 import { agentPower, canAttempt, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
-import { type Emit, addXp, challengeReward, checkAchievements, count, deliver, earn, fixBug } from './rewards';
+import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug } from './rewards';
 import type { Command } from './schema';
 import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, offers, openBugs, roll, startContract } from './world';
 
@@ -60,8 +60,7 @@ function checkAnswer(world: World, ctx: Ctx, source: { contract: Pick<Contract, 
 /** Working by hand helps everyone: jobs jump ahead and some tokens come back. */
 function handBonus(world: World, ctx: Ctx, type: BugType): void {
   const { player } = world;
-  const window = EFFECTS.comboWindowMs[world.equipment.coffee]! + BUGS[type].parSeconds * 1500;
-  player.combo = player.lastFixAt !== null && ctx.now - player.lastFixAt <= window ? player.combo + 1 : 1;
+  player.combo = player.lastFixAt !== null && ctx.now - player.lastFixAt <= comboWindow(world, type) ? player.combo + 1 : 1;
   player.lastFixAt = ctx.now;
   player.stats.bestCombo = Math.max(player.stats.bestCombo, player.combo);
   const cap = EFFECTS.tokenCap[world.equipment.server]!;
