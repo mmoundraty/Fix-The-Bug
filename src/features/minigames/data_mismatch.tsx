@@ -129,8 +129,9 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (solved || e.button > 0) return;
     const el = e.currentTarget;
+    // One chip in two hands, or in a hand and called by a key, would take up two cells.
+    if (solved || e.button > 0 || 'held' in el.dataset) return;
     for (const a of el.getAnimations()) if (!(a instanceof CSSTransition)) a.cancel();
     el.style.transform = '';
     const home = center(el);
@@ -196,7 +197,7 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
       return mark(aim.current);
     }
     const c = columns[number] ? number : ['Enter', ' ', 'ArrowUp'].includes(e.key) ? aim.current : null;
-    if (c === null || e.repeat || solved || 'flying' in el.dataset) return;
+    if (c === null || e.repeat || solved || 'flying' in el.dataset || 'held' in el.dataset) return;
     e.preventDefault();
     mark(null);
     send(i, c, el, center(el));

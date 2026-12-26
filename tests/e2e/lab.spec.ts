@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BUG_TYPES } from '../../src/game/config/bugs';
 import { CONTRACTS } from '../../src/game/config/contracts';
 import { puzzleFor } from '../../src/game/puzzles';
+import type { DataMismatchSpec } from '../../src/game/puzzles/data_mismatch';
 import { createRng } from '../../src/game/rng';
 import { middle } from './driver';
 import { complaints } from './play';
@@ -151,4 +152,27 @@ test('a piece parked at the edge is still within reach on a narrower screen', as
   expect((await middle(piece)).x).toBeGreaterThan(700);
   await page.setViewportSize({ width: 390, height: 700 });
   await expect.poll(async () => (await middle(piece)).x).toBeLessThan(390);
+});
+
+test('a chip that is held and also called by its key is filed once', async ({ page }) => {
+  await lab(page, 'type=data_mismatch&d=1&seed=5');
+  const puzzle = puzzleFor('data_mismatch');
+  const spec = puzzle.generate(createRng(5), 1, CONTRACTS.todo.words) as DataMismatchSpec;
+  const { columns } = spec;
+  const answer = puzzle.solve(spec) as number[];
+  // Whoever shares the first one's column comes last: a chip filed twice would have taken the last free cell by then.
+  const order = [...answer.entries()].sort(([a, x], [b, y]) => (a && x === answer[0] ? 1 : 0) - (b && y === answer[0] ? 1 : 0));
+  for (const [i, c] of order) {
+    const chip = page.locator(`[data-record="${i}"]`);
+    const [from, to] = [await middle(chip), await middle(page.locator(`[data-column="${columns[c]}"]`))];
+    await chip.focus();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    if (i === 0) await page.keyboard.press(String(c + 1));
+    await page.mouse.up();
+    // Until it has landed.
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('[data-verdict]')).toContainText(' valid');
 });
