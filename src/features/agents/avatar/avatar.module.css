@@ -1,0 +1,117 @@
+/* Transform and opacity only. Every loop starts from the drawn pose, so with motion reduced the drawing speaks for itself.
+   --d (phase) and --t (tempo) come from the seed: no two agents move together.
+   Slow loops move a pixel or two, so they run in steps: nobody sees the difference and 24 agents repaint a few times a
+   second instead of sixty. */
+
+/* Blink: two quick shuts, then nothing for a while. */
+.eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.agent[data-mood='idle'] .eyes,
+.agent[data-mood='review'] .eyes,
+.agent[data-mood='investigating'] .eyes,
+.agent[data-mood='planning'] .eyes {
+  animation: blink calc(5.2s * var(--t)) var(--d) steps(1) infinite;
+}
+@keyframes blink {
+  0%, 46%, 52%, 100% { transform: none; }
+  44%, 50% { transform: scaleY(0.15); }
+}
+
+.agent[data-mood='idle'] .head {
+  animation: bob calc(3.4s * var(--t)) var(--d) steps(3) infinite;
+}
+@keyframes bob {
+  50% { transform: translateY(0.9px); }
+}
+
+.agent[data-mood='searching'] .eyes {
+  animation: scan calc(2.6s * var(--t)) var(--d) steps(1) infinite;
+}
+/* One px here is one pixel of the face. */
+@keyframes scan {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-2px); }
+  45%, 60% { transform: translateX(-4px); }
+  80% { transform: translateX(-2px); }
+}
+
+.agent[data-mood='investigating'] .all {
+  transform-origin: 0 0;
+  animation: lean calc(2.8s * var(--t)) var(--d) steps(6) infinite;
+}
+@keyframes lean {
+  50% { transform: rotate(2.5deg); }
+}
+
+.dots rect {
+  animation: dot calc(1.5s * var(--t)) var(--d) steps(1) infinite;
+}
+.dots rect:nth-child(2) { animation-delay: calc(var(--d) + 0.25s); }
+.dots rect:nth-child(3) { animation-delay: calc(var(--d) + 0.5s); }
+@keyframes dot {
+  50% { opacity: 0.25; }
+}
+
+.agent[data-mood='repairing'] .armR {
+  animation: tap calc(0.46s * var(--t)) var(--d) steps(4) infinite;
+}
+.agent[data-mood='repairing'] .armL {
+  animation: tap calc(0.46s * var(--t)) var(--d) steps(4) infinite reverse;
+}
+@keyframes tap {
+  50% { transform: rotate(-14deg); }
+}
+.bits rect {
+  animation: spark calc(0.92s * var(--t)) var(--d) steps(1) infinite;
+}
+.bits rect:nth-child(2) { animation-delay: calc(var(--d) + 0.3s); }
+.bits rect:nth-child(3) { animation-delay: calc(var(--d) + 0.6s); }
+@keyframes spark {
+  60% { opacity: 0; transform: translateY(-3px); }
+}
+
+.runner {
+  animation: run calc(1.6s * var(--t)) var(--d) steps(5) infinite;
+}
+@keyframes run {
+  to { transform: translateX(10px); }
+}
+
+.agent[data-mood='review'] .sheet {
+  animation: offer calc(1.9s * var(--t)) var(--d) steps(5) infinite;
+}
+@keyframes offer {
+  50% { transform: translateY(-2.5px); }
+}
+
+.agent[data-mood='happy'] .all {
+  transform-origin: 0 0;
+  animation: hop calc(0.62s * var(--t)) var(--d) infinite;
+}
+@keyframes hop {
+  0%, 100% { transform: scale(1.05, 0.94); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  50% { transform: translateY(-6px); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+}
+
+.agent[data-mood='sad'] .head {
+  animation: droop calc(3.2s * var(--t)) var(--d) steps(3) infinite;
+}
+@keyframes droop {
+  50% { transform: translateY(1.4px); }
+}
+
+.agent[data-mood='sleeping'] .all {
+  transform-origin: 0 0;
+  animation: breathe calc(4.2s * var(--t)) var(--d) steps(4) infinite;
+}
+@keyframes breathe {
+  50% { transform: scale(1.015, 0.97); }
+}
+.zed {
+  animation: zed calc(2.8s * var(--t)) var(--d) steps(3) infinite;
+}
+@keyframes zed {
+  to { transform: translate(3px, -5px); opacity: 0.2; }
+}

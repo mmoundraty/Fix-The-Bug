@@ -1,0 +1,420 @@
+/* Three machines on a workbench mat: sources on the left, the broken function, and a monitor showing what comes out. */
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(150px, 184px) minmax(110px, 1fr) minmax(170px, 196px) 40px minmax(130px, 156px);
+  align-items: center;
+  min-height: 270px;
+  padding: 8px 20px 24px;
+  user-select: none;
+  background: conic-gradient(from 270deg at 2px 2px, #27314e 25%, transparent 0) 9px 5px / 22px 22px;
+}
+.stack {
+  display: grid;
+  gap: 10px;
+}
+.block {
+  --face: #2b3553;
+  --edge: #161c30;
+  --plate: #3b4a76;
+  position: relative;
+  padding-bottom: 12px;
+  border-radius: 7px;
+  background: var(--face);
+  box-shadow: inset 0 -8px 0 var(--edge), 0 4px 0 #05070d;
+  transition: background 260ms, box-shadow 260ms;
+}
+.name {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px 7px 2px 2px;
+  background: var(--plate);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -3px 0 rgb(4 6 12 / 0.28);
+  color: var(--color-ink);
+  font: 400 14px var(--font-hud);
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  padding: 0 12px;
+  font: 500 13.5px var(--font-code);
+  color: var(--color-ink);
+}
+.row + .row {
+  border-top: 2px solid rgb(4 6 12 / 0.22);
+}
+.nozzle {
+  position: absolute;
+  right: -10px;
+  width: 18px;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--color-key);
+  box-shadow: inset 0 -5px 0 var(--color-key-edge), 0 2px 0 #05070d;
+}
+
+/* The broken one: rusted through, its sign hanging by one screw. It cleans up row by row. */
+.target {
+  --face: var(--color-rot-2);
+  --edge: var(--color-rot-1);
+  --plate: var(--color-rot-3);
+  grid-column: 3;
+}
+.target .name {
+  padding-left: 40px;
+  color: #d9a59a;
+  transform-origin: 96% 40%;
+  rotate: -3deg;
+  translate: 0 -1px;
+  transition: rotate 340ms var(--ease-snap), translate 340ms var(--ease-snap), background 260ms, color 260ms;
+}
+.target .row {
+  padding-left: 40px;
+}
+.target .row::before {
+  /* Clean metal that wipes across the rust. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #2b3553;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 260ms var(--ease-out-soft);
+}
+.target .row[data-on]::before,
+.target .row[data-spare]::before {
+  transform: none;
+}
+.target .row b {
+  position: relative;
+  color: #b0685f;
+  font-weight: 500;
+}
+.target .row[data-on] b {
+  color: var(--color-ink);
+  animation: arrive 260ms var(--ease-snap);
+}
+.target .row[data-spare] b {
+  color: var(--color-ink-3);
+}
+@keyframes arrive {
+  0% { translate: -14px 0; opacity: 0; }
+}
+.crust {
+  position: absolute;
+  right: 0;
+  width: 60px;
+  height: 35px;
+  fill: var(--color-rot-3);
+  filter: drop-shadow(0 3px 0 rgb(4 6 12 / 0.35));
+  transition: opacity 120ms, translate 200ms ease-in;
+}
+.crust path + path {
+  fill: var(--color-rot-4);
+}
+.row[data-on] .crust,
+.row[data-spare] .crust {
+  opacity: 0;
+  translate: 0 10px;
+}
+.socket {
+  --rim: #9a5a48;
+  position: absolute;
+  left: -14px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  scale: var(--scale);
+  z-index: 1;
+}
+.socket svg,
+.peg svg {
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  transition: transform 100ms ease-out, opacity 160ms;
+}
+.socket path {
+  transition: fill 200ms, stroke 200ms;
+}
+.socket[data-near] svg {
+  transform: scale(1.14);
+}
+.socket[data-near] {
+  --rim: #fff !important;
+}
+.socket[data-wrong] {
+  --rim: var(--color-err) !important;
+}
+
+/* The one nobody needs gets a lid. */
+.row[data-spare] .socket {
+  --rim: #53608c;
+}
+.row[data-spare] .socket path + path {
+  fill: #3b4a76;
+  stroke: #3b4a76;
+}
+
+/* ── Pegs. Position comes from the cable; everything here sits inside that. ── */
+.peg {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  width: 44px;
+  height: 44px;
+  z-index: 3;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+  will-change: transform;
+}
+.peg::before {
+  /* The stub of cable behind it is part of the handle. */
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -34px;
+}
+.peg[data-in-place]::before {
+  inset: 0;
+}
+.peg svg {
+  position: relative;
+  scale: var(--scale);
+  filter: drop-shadow(0 3px 0 rgb(4 6 12 / 0.45));
+}
+.peg:hover svg {
+  transform: scale(1.08);
+}
+.peg:focus-visible svg {
+  outline: 2px solid var(--color-flow);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+.peg[data-held] {
+  z-index: 4;
+  cursor: grabbing;
+}
+.peg[data-held] svg {
+  filter: drop-shadow(0 13px 3px rgb(4 6 12 / 0.45));
+}
+.peg g {
+  transition: transform 90ms ease-out;
+}
+/* Pressed home: the face sinks and the underside disappears, like a key that stays down. */
+.peg[data-in-place]:not([data-held]) g {
+  transform: translateY(3.5px);
+}
+.peg[data-in-place]:not([data-held]) svg {
+  filter: none;
+}
+.board[data-solved] .peg {
+  cursor: default;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ── What comes out ───────────────────────────────────────────────────────── */
+.pipe {
+  --bore: 24px;
+  position: relative;
+  height: var(--bore);
+  margin: 0 -2px;
+  background: #3a4568;
+  box-shadow: inset 0 4px 0 #53608c, inset 0 -8px 0 #1c2339, 0 3px 0 #05070d;
+  z-index: 1;
+}
+/* Collars, and a slot in between to see the data go by. */
+.pipe::before,
+.pipe::after {
+  content: '';
+  position: absolute;
+  inset: -6px auto -6px 0;
+  width: 10px;
+  border-radius: 3px;
+  background: #53608c;
+  box-shadow: inset 0 -8px 0 #2a3352, 0 3px 0 #05070d;
+}
+.pipe::after {
+  inset: -6px 0 -6px auto;
+}
+.pipe i {
+  position: absolute;
+  inset: 7px 10px 9px;
+  overflow: hidden;
+  background: #0c101c;
+}
+.pipe i::after {
+  content: '';
+  position: absolute;
+  inset: 1px auto 1px 0;
+  width: 12px;
+  background: #fff;
+  opacity: 0;
+}
+.result {
+  position: relative;
+  padding: 10px 10px 26px;
+  border-radius: 9px;
+  background: var(--color-key);
+  box-shadow: inset 0 -8px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 4px 0 #05070d;
+  transform-origin: 0 100%;
+  rotate: 2.5deg;
+  transition: rotate 300ms var(--ease-snap) 520ms;
+}
+.screen {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #1d1220;
+  box-shadow: inset 0 5px 0 #0c0710;
+  color: var(--color-rot-5);
+  font: 400 16px var(--font-hud);
+}
+.screen em {
+  font-style: normal;
+  animation: flicker 2.6s steps(1) infinite;
+}
+@keyframes flicker {
+  0%, 46%, 54%, 100% { opacity: 1; translate: 0; }
+  48% { opacity: 0.35; translate: -3px; }
+  50% { opacity: 0.8; translate: 2px; }
+}
+.screen strong {
+  display: grid;
+  justify-items: center;
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+  color: #d6ffe6;
+}
+.screen small {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--color-fix);
+}
+.lamp {
+  position: absolute;
+  right: 12px;
+  bottom: 13px;
+  width: 16px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--color-err);
+}
+
+.board[data-solved] .name,
+.board[data-solved] .target {
+  --plate: #23834f;
+  --face: #2b3553;
+  --edge: #161c30;
+}
+.board[data-solved] .target .name {
+  rotate: 0deg;
+  translate: 0;
+  color: #d6ffe6;
+}
+.board[data-solved] .pipe i::after {
+  animation: run 160ms linear 330ms 4;
+}
+@keyframes run {
+  0% { opacity: 1; transform: translateX(-12px); }
+  100% { opacity: 1; transform: translateX(30px); }
+}
+.board[data-solved] .result {
+  rotate: 0deg;
+}
+.board[data-solved] .screen {
+  animation: boot 10ms linear 550ms forwards;
+}
+.board[data-solved] .lamp {
+  background: var(--color-fix);
+  transition: background 10ms linear 550ms;
+}
+.board[data-solved] .screen strong {
+  animation: light 340ms var(--ease-snap) 550ms both;
+}
+@keyframes boot {
+  to { background: #0e3b26; }
+}
+@keyframes light {
+  0% { opacity: 0; scale: 0.3; }
+}
+
+/* ── Phones: the monitor moves below, everything else stays full size. ────── */
+.board[data-compact] {
+  grid-template-columns: 112px 1fr 124px;
+  min-height: 0;
+  padding: 4px 8px 12px 10px;
+}
+.board[data-compact] .stack {
+  gap: 6px;
+}
+.board[data-compact] .block {
+  padding-bottom: 9px;
+  box-shadow: inset 0 -6px 0 var(--edge), 0 3px 0 #05070d;
+}
+.board[data-compact] .row {
+  padding-left: 9px;
+  font-size: 12px;
+}
+.board[data-compact] .target {
+  align-self: end;
+}
+.board[data-compact] .target .row {
+  padding-left: 36px;
+}
+.board[data-compact] .crust {
+  opacity: 0;
+}
+.board[data-compact] .name {
+  height: 26px;
+  padding-left: 9px;
+  font-size: 12px;
+}
+.board[data-compact] .pipe {
+  grid-column: 3;
+  justify-self: center;
+  width: 34px;
+  height: 20px;
+  margin: -5px 0 -3px;
+  z-index: 0;
+  box-shadow: inset 5px 0 0 #53608c, inset -8px 0 0 #1c2339;
+}
+.board[data-compact] .pipe::before,
+.board[data-compact] .pipe::after,
+.board[data-compact] .pipe i {
+  display: none;
+}
+.board[data-compact] .result {
+  grid-column: 1 / -1;
+  padding: 6px 7px 13px;
+  box-shadow: inset 0 -6px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 3px 0 #05070d;
+  rotate: 1.2deg;
+}
+.board[data-compact] .screen {
+  height: 34px;
+}
+.board[data-compact] .screen strong {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 24px;
+}
+.board[data-compact] .lamp {
+  bottom: 4px;
+  height: 5px;
+}

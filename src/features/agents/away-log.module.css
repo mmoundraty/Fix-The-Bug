@@ -1,0 +1,64 @@
+.room {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  overflow: hidden auto;
+  padding: 0 1rem 1.5rem;
+  background: rgb(6 8 14 / 0.84);
+}
+/* Continuous paper, still hanging out of the printer. */
+.paper {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 2.2rem 3.4rem 1.8rem;
+  background:
+    radial-gradient(circle at 15px 12px, #10141f 5px, transparent 5.6px) 0 0 / 30px 24px repeat-y,
+    radial-gradient(circle at 15px 12px, #10141f 5px, transparent 5.6px) right 0 / 30px 24px repeat-y,
+    linear-gradient(90deg, transparent 29px, #cfc6b0 29px 31px, transparent 31px calc(100% - 31px), #cfc6b0 calc(100% - 31px) calc(100% - 29px), transparent calc(100% - 29px)),
+    var(--color-key);
+  color: var(--color-key-ink);
+  outline: none;
+  animation: feed 700ms steps(14);
+}
+@keyframes feed {
+  from { translate: 0 -100%; }
+}
+.paper h2 { margin-bottom: 1.1rem; font: 400 24px/1.1 var(--font-hud); }
+.paper dl div,
+.paper li,
+.paper > p { animation: print 1ms both; }
+@keyframes print {
+  from { visibility: hidden; }
+}
+.paper dl div { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.24rem 0; font: 400 15px/1.3 var(--font-hud); }
+.paper dl div::before { content: ''; order: 1; flex: 1; border-bottom: 2px dotted #b8ad92; }
+.paper dd { order: 2; }
+.paper > p { margin: 0.5rem 0 0; color: #6a604c; font-size: 14px; line-height: 1.45; }
+.paper ul { display: grid; gap: 2px; margin: 1rem 0 0.4rem; }
+.paper li { display: flex; align-items: center; gap: 0.7rem; font-size: 14px; }
+.paper li b { font: 400 15px/1 var(--font-hud); }
+.paper li span { color: #6a604c; }
+.paper .total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 3px solid var(--color-key-ink);
+  color: var(--color-key-ink);
+  font: 400 17px/1 var(--font-hud);
+  visibility: hidden;
+}
+.paper .total[data-shown] { visibility: visible; animation: thump 260ms var(--ease-snap); }
+.total b { font-weight: 400; font-size: 32px; color: #8a5f08; }
+@keyframes thump {
+  from { scale: 1.25; }
+}
+.paper footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.7rem; margin-top: 1.2rem; }
+@media (max-width: 760px) {
+  .room { padding: 0 0 1rem; }
+  .paper { padding: 1.5rem 2.5rem 1.4rem; }
+}

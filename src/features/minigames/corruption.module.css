@@ -1,0 +1,113 @@
+.wrap {
+  position: relative;
+}
+.surface {
+  position: absolute;
+  top: 0;
+  left: -0.9em;
+  touch-action: none;
+  cursor: none;
+}
+.surface[data-solved] {
+  pointer-events: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* The tool in hand. Hidden until the pointer is over the dirt. */
+.tool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 90ms;
+}
+.surface:hover .tool,
+.surface[data-scrubbing] .tool {
+  opacity: 1;
+}
+.surface[data-solved] .tool {
+  opacity: 0;
+}
+.tool i {
+  position: absolute;
+  display: block;
+  transition: scale 90ms;
+}
+.surface[data-scrubbing] .tool i {
+  scale: 0.94;
+}
+/* Erasers: the face shows the area being cleaned. */
+.round {
+  width: calc(var(--r) * 1.9);
+  height: calc(var(--r) * 1.3);
+  margin: calc(var(--r) * -0.65) 0 0 calc(var(--r) * -0.95);
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ff9cc2 0 62%, #f6f1e4 62% 66%, #6f8df0 66%);
+  box-shadow: inset 0 calc(var(--r) * -0.26) 0 rgb(0 0 0 / 0.2), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 6px 0 rgb(4 6 12 / 0.45);
+}
+.round[data-tier='0'] {
+  background: linear-gradient(90deg, #ff9cc2, #ff8bb6);
+}
+.fan {
+  width: 34px;
+  height: 164px;
+  margin: -82px 0 0 -17px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #7ad7ff 0 34%, #ebe5d6 34%);
+  box-shadow: inset -7px 0 0 #a99f88, 0 6px 0 rgb(4 6 12 / 0.45);
+}
+.pulse {
+  width: 184px;
+  height: 184px;
+  margin: -92px 0 0 -92px;
+  border-radius: 50%;
+  border: 3px solid #7ad7ff;
+  background: radial-gradient(circle, rgb(122 215 255 / 0.32) 0 12%, transparent 13%, transparent 62%, rgb(122 215 255 / 0.16));
+  opacity: 0.8;
+}
+.beam {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #7ad7ff, 0 0 0 9px rgb(122 215 255 / 0.3);
+}
+
+.percent {
+  position: absolute;
+  top: 0;
+  /* Beside the dirt, or in the corner when the dirt fills the width. */
+  left: min(var(--w) - 0.4em, 100% - 3.6em);
+  font-family: var(--font-hud);
+  font-size: 1.3em;
+  line-height: 1.2;
+  color: var(--color-rot-5);
+  text-shadow: 0 2px 0 var(--color-void);
+  pointer-events: none;
+}
+.surface[data-solved] ~ .percent {
+  color: var(--color-fix);
+}
+
+/* What a new player uncovers first. */
+.title {
+  position: absolute;
+  top: 50%;
+  left: 0.1em;
+  translate: 0 -50%;
+  font: 400 4.9em/1 var(--font-hud);
+  color: var(--color-ink);
+  text-shadow: 0 0.07em 0 #3a4a78;
+  white-space: nowrap;
+  pointer-events: none;
+}

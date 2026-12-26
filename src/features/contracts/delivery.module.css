@@ -1,0 +1,169 @@
+.delivery {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 1.8rem;
+  padding: 1.4rem;
+  overflow: auto;
+  background: #0b1218;
+  animation: in 240ms var(--ease-out-soft);
+}
+@keyframes in {
+  from { opacity: 0; }
+}
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+}
+.product {
+  width: min(600px, 52vw, 66vh);
+  animation: up 420ms var(--ease-snap);
+}
+@keyframes up {
+  from { translate: 0 40px; scale: 0.94; }
+}
+.product h1 {
+  margin-top: 1.4rem;
+  font-size: 26px;
+  line-height: 1.15;
+  text-align: center;
+}
+.compare {
+  position: relative;
+  overflow: hidden;
+  border: 10px solid #cfc7b4;
+  border-radius: 10px;
+  box-shadow: 0 7px 0 #8d8470;
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+}
+.broken {
+  position: absolute;
+  inset: 0;
+}
+.range {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  color: var(--color-key-ink);
+  pointer-events: none;
+}
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 -2px;
+  background: var(--color-key);
+}
+.handle svg {
+  position: relative;
+  box-sizing: content-box;
+  padding: 7px 3px;
+  background: var(--color-key);
+}
+.range:focus-visible ~ .handle::before {
+  background: var(--color-flow);
+}
+.tag {
+  position: absolute;
+  bottom: 10px;
+  padding: 0.3rem 0.5rem;
+  background: var(--color-void);
+  font: 400 12px/1 var(--font-hud);
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+
+/* Printed on the same warm paper as the keycaps. */
+.receipt {
+  position: relative;
+  width: 300px;
+  padding: 1.5rem 1.3rem 1.8rem;
+  background: var(--color-key);
+  color: var(--color-key-ink);
+  font: 400 14px/1.4 var(--font-hud);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
+  animation: print 620ms steps(14) 260ms both;
+}
+@keyframes print {
+  from { translate: 0 -30px; clip-path: inset(0 0 100% 0); }
+}
+.receipt h2 {
+  padding-bottom: 0.9rem;
+  border-bottom: 2px dashed #a99f88;
+}
+.receipt dl {
+  padding: 0.9rem 0 0.7rem;
+}
+.receipt dl div,
+.total {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  opacity: 0;
+}
+.receipt [data-on] {
+  opacity: 1 !important;
+}
+.total {
+  position: relative;
+  align-items: baseline;
+  padding-top: 0.8rem;
+  border-top: 2px solid var(--color-key-ink);
+}
+.total b {
+  font-size: 26px;
+  font-weight: 400;
+}
+.total em {
+  position: absolute;
+  left: 4.2rem;
+  top: -0.3rem;
+  padding: 0.3rem 0.6rem 0.4rem;
+  border: 3px solid #2f8f5b;
+  color: #2f8f5b;
+  font-size: 20px;
+  font-style: normal;
+  line-height: 1;
+  rotate: -11deg;
+}
+.total[data-on] em {
+  animation: stamp 200ms cubic-bezier(0.5, 0, 0.9, 0.5);
+}
+@keyframes stamp {
+  from { scale: 2.4; opacity: 0; }
+}
+.extras {
+  margin-top: 1rem;
+  color: #6a614e;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+@media (max-width: 760px) {
+  .delivery { justify-content: safe center; gap: 1.1rem; }
+  .stage { flex-direction: column; gap: 1.1rem; }
+  .product { width: min(330px, 84vw); }
+  .product h1 { margin-top: 0.8rem; font-size: 19px; }
+  .receipt { width: min(310px, 84vw); padding: 1rem 1.1rem 1.4rem; font-size: 13px; }
+  .actions { flex-direction: column-reverse; gap: 0.7rem; }
+}

@@ -1,0 +1,283 @@
+/* A small app screen in a chunky frame. Its pieces are plates: cream or painted, with an underside. */
+@property --n {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+.root {
+  container-type: inline-size;
+  padding: 2px 0 14px;
+  overflow: hidden;
+  user-select: none;
+}
+.device {
+  --cw: min(50px, (100cqw - 26px) / 12);
+  --ch: 35px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 5px;
+  border: 7px solid #35416a;
+  border-radius: 14px;
+  background: #0c111e;
+  box-shadow: 0 7px 0 #1a2038, 0 10px 0 #0a0d16;
+  transition: border-color 200ms, box-shadow 200ms;
+}
+.root:not([data-act='broken']) .device { border-color: #37a56e; box-shadow: 0 7px 0 #1a5238, 0 10px 0 #0a0d16; }
+.screen {
+  position: relative;
+  width: calc(var(--cw) * 12);
+  height: calc(var(--ch) * 10);
+  /* The plates' undersides need somewhere to go. */
+  margin-bottom: 4px;
+}
+@container (min-width: 560px) {
+  .device { --ch: 38px; }
+  .screen .big { font-size: 33px; }
+}
+
+/* ── Where things belong ──────────────────────────────────────────────────── */
+.outline {
+  position: absolute;
+  border: 3px dashed color-mix(in oklab, var(--tint), transparent 30%);
+  border-radius: 9px;
+  opacity: 0;
+  transition: opacity 160ms, background-color 90ms;
+}
+/* The one under the hand shows through whatever else is lying there. */
+.outline[data-near] { z-index: 39; }
+.outline[data-open] { opacity: 1; background: color-mix(in oklab, var(--tint), transparent 93%); }
+.outline[data-near='fits'] { border-style: solid; border-color: var(--tint); background: color-mix(in oklab, var(--tint), transparent 76%); }
+.outline[data-near='no'] { border-color: var(--color-err); background: color-mix(in oklab, var(--color-err), transparent 84%); }
+
+/* ── Pieces ───────────────────────────────────────────────────────────────── */
+.piece {
+  position: absolute;
+  display: block;
+  touch-action: none;
+  will-change: transform;
+}
+.piece[data-loose] { cursor: grab; }
+.piece[data-wrong] { cursor: pointer; }
+.piece[data-held] { cursor: grabbing; z-index: 40 !important; }
+.piece[data-held]:not([data-loose]) { z-index: 2 !important; }
+.body,
+.wet,
+.chip > i {
+  --cap: #efe9da;
+  --edge: #a2987f;
+  --ink: #2a2723;
+  --pattern: none;
+}
+.root [data-paint='mint'] { --cap: #7fdcb5; --edge: #3d8f6d; --ink: #0c3324; --pattern: repeating-linear-gradient(135deg, rgb(0 60 40 / 0.17) 0 5px, transparent 5px 12px); }
+.root [data-paint='coral'] { --cap: #ff8a73; --edge: #b04a38; --ink: #43120a; --pattern: radial-gradient(circle, rgb(120 20 0 / 0.24) 2.6px, transparent 3px) 0 0 / 12px 12px; }
+.root [data-paint='sky'] { --cap: #7cc0ff; --edge: #3a78b5; --ink: #072a4a; --pattern: repeating-linear-gradient(0deg, rgb(0 50 110 / 0.18) 0 4px, transparent 4px 10px); }
+.root [data-paint='lemon'] { --cap: #ffd76a; --edge: #b3872a; --ink: #40300a; --pattern: conic-gradient(rgb(130 85 0 / 0.17) 25%, transparent 0 50%, rgb(130 85 0 / 0.17) 0 75%, transparent 0) 0 0 / 16px 16px; }
+.root [data-paint='grape'] { --cap: #b09cff; --edge: #6652bd; --ink: #1f1250; --pattern: linear-gradient(rgb(50 20 130 / 0.2) 3px, transparent 0) 0 0 / 14px 14px, linear-gradient(90deg, rgb(50 20 130 / 0.2) 3px, transparent 0) 0 0 / 14px 14px; }
+.body {
+  --z: 5px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--pattern), var(--cap);
+  color: var(--ink);
+  font: 400 15px/1.1 var(--font-hud);
+  text-align: center;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 var(--z) 0 var(--edge), 0 calc(var(--z) + 3px) 0 rgb(3 5 12 / 0.75);
+  transition: translate 100ms ease-out, box-shadow 100ms ease-out, filter 260ms;
+}
+.body b { position: relative; font-weight: 400; }
+.body small { position: relative; color: color-mix(in oklab, var(--ink), transparent 30%); font: 500 13px/1 var(--font-ui); }
+/* Off its place: lifted, crooked, rusting. */
+.piece[data-loose] .body {
+  --z: 7px;
+  filter: sepia(0.28) saturate(0.8) brightness(0.94);
+  translate: 0 -2px;
+  animation: hang 2.6s ease-in-out infinite alternate;
+}
+.piece:nth-child(2n) .body { animation-delay: -1.3s; }
+@keyframes hang {
+  from { rotate: -0.7deg; }
+  to { rotate: 0.7deg; }
+}
+@media (hover: hover) {
+  .piece:hover .body { filter: brightness(1.05); }
+}
+.piece[data-held] .body { --z: 2px; translate: 0 3px; }
+.piece[data-loose][data-held] .body { --z: 13px; translate: 0 -8px; animation: none; filter: none; }
+.body[data-hero] { font-size: 17px; }
+.root [data-pressed] .body { --z: 1px; translate: 0 4px; }
+.rust {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 260ms;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23742f34' d='M3 0h11v1H3zM6 1h8v1H6zM9 2h5v1H9zM11 3h3v2h-3zM13 5h1v2h-1z'/%3E%3Cpath fill='%23ab4a38' d='M0 0h2v1H0zM5 1h2v1H5zM8 0h3v1H8zM7 2h1v1H7zM10 3h2v1h-2zM12 5h1v1h-1z'/%3E%3Cpath fill='%23e88148' d='M10 1h2v1h-2zM12 2h1v2h-1z'/%3E%3C/svg%3E") right top / 56px 28px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23742f34' d='M0 0h1v5H0zM1 2h2v3H1zM3 4h4v1H3z'/%3E%3Cpath fill='%23ab4a38' d='M0 1h1v2H0zM2 3h2v1H2zM6 4h2v1H6zM9 4h1v1H9z'/%3E%3Cpath fill='%23e88148' d='M1 3h1v1H1zM4 4h1v1H4z'/%3E%3C/svg%3E") left bottom / 44px 20px no-repeat;
+}
+.piece[data-loose] .rust { opacity: 1; }
+
+/* The old coat shrinks away from under the fingertip, showing the new one. */
+.wet {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pattern), var(--cap);
+  -webkit-mask: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), transparent var(--r), #000 calc(var(--r) + 1px));
+  mask: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), transparent var(--r), #000 calc(var(--r) + 1px));
+  animation: spread 240ms ease-out both;
+}
+@property --r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes spread {
+  from { --r: 0px; }
+  to { --r: 420px; }
+}
+
+/* A paint sample pinned to the piece: this is what it should look like. Tapping it works too. */
+.chip {
+  position: absolute;
+  right: -14px;
+  top: -13px;
+  z-index: 1;
+  display: block;
+  width: 50px;
+  padding: 3px 3px 4px;
+  border-radius: 3px;
+  background: #fff;
+  color: #2a2723;
+  font: 400 11px/1 var(--font-hud);
+  text-align: center;
+  box-shadow: 0 3px 0 rgb(3 5 12 / 0.5);
+  rotate: 6deg;
+  transform-origin: 50% 0;
+  animation: dangle 1.5s ease-in-out infinite alternate;
+}
+.chip[data-side='left'] { right: auto; left: -14px; rotate: -6deg; }
+.chip[data-side='middle'] { right: 36%; top: 2px; }
+.chip::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25), 0 2px 0 rgb(3 5 12 / 0.5);
+}
+.chip > i {
+  display: grid;
+  place-items: center;
+  height: 25px;
+  margin-bottom: 3px;
+  background: var(--pattern), var(--cap);
+  color: var(--ink);
+}
+@keyframes dangle {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+.chip[data-ok] { pointer-events: none; animation: unpin 480ms cubic-bezier(0.5, 0, 0.9, 0.5) 160ms both; }
+@keyframes unpin {
+  0% { transform: none; opacity: 1; }
+  25% { transform: scale(1.14); opacity: 1; }
+  100% { transform: translateY(70px) rotate(38deg); opacity: 0; visibility: hidden; }
+}
+
+/* ── What is on them ──────────────────────────────────────────────────────── */
+.line { position: relative; display: block; height: 6px; width: 100%; background: color-mix(in oklab, var(--ink), transparent 78%); }
+.big { font-size: 22px; line-height: 1; }
+.header { justify-content: flex-start; }
+.header > svg, .header b, .badge { position: relative; }
+.badge { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.count { --n: 0; position: relative; font-style: normal; counter-reset: n var(--n); transition: --n 460ms var(--ease-out-soft); }
+.count::after { content: '--'; }
+.root[data-act='alive'] .count { --n: var(--to); }
+.root[data-act='alive'] .count::after { content: counter(n); }
+.photo { padding: 6px; }
+.scene { width: 100%; height: 100%; border-radius: 4px; }
+.sun { transform: translateY(24px); transition: transform 520ms var(--ease-snap); }
+.root[data-act='alive'] .sun { transform: none; }
+.price { flex-direction: column; border-radius: 20px 20px 8px 8px; }
+.price .line { width: 56%; }
+.hole { position: absolute; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: #0c111e; box-shadow: 0 2px 0 rgb(255 255 255 / 0.4); }
+.stars { gap: 4px; }
+.star { color: #c9bf9f; transition: color 90ms; }
+.root[data-act='alive'] .star { color: #e59a16; }
+.star:nth-child(2) { transition-delay: 60ms; }
+.star:nth-child(3) { transition-delay: 120ms; }
+.star:nth-child(4) { transition-delay: 180ms; }
+.star:nth-child(5) { transition-delay: 240ms; }
+.tabs { justify-content: space-around; color: #a2987f; }
+.tabs > svg:first-child { color: var(--ink); }
+.stat, .chart, .list, .name { flex-direction: column; align-items: flex-start; }
+.stat { gap: 9px; }
+.name { gap: 9px; }
+.name b { font-size: 17px; }
+.ring { width: 76%; fill: none; stroke: #cfc6af; stroke-width: 8; rotate: -90deg; }
+.ring circle + circle { stroke: #3c9c78; stroke-dasharray: 100; stroke-dashoffset: 92; transition: stroke-dashoffset 520ms var(--ease-out-soft); }
+.root[data-act='alive'] .ring circle + circle { stroke-dashoffset: 28; }
+.chart { padding: 10px; }
+.bars { flex: 1; align-self: stretch; display: flex; align-items: flex-end; gap: 5px; min-height: 0; }
+.bars i { flex: 1; background: #4a8fc7; box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35); transform: scaleY(0.16); transform-origin: 50% 100%; transition: transform 420ms var(--ease-snap); transition-delay: calc(var(--i) * 26ms); }
+.root[data-act='alive'] .bars i { transform: none; }
+.list { justify-content: space-evenly; gap: 0; padding: 8px 10px; }
+.row { align-self: stretch; display: flex; align-items: center; gap: 7px; }
+.row > i:first-child { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid #a2987f; border-radius: 3px; color: #fff; }
+.row > i:first-child svg { opacity: 0; }
+.root[data-act='alive'] .row > i:first-child { border-color: #2f9a66; background: #2f9a66; transition: background-color 80ms; transition-delay: calc(var(--i) * 80ms); }
+.root[data-act='alive'] .row > i:first-child svg { opacity: 1; transition: opacity 60ms; transition-delay: calc(var(--i) * 80ms); }
+.portrait { position: relative; height: 70%; fill: var(--ink); }
+.bubble { justify-content: flex-start; border-radius: 8px 8px 8px 0; }
+.said { font: 600 15px/1.25 var(--font-ui); text-align: left; }
+.field { justify-content: flex-start; }
+.typed { color: #8b816a; font: 500 15px/1 var(--font-ui); }
+.typed::before { content: ''; display: inline-block; width: 2px; height: 18px; margin-right: 5px; background: var(--ink); vertical-align: -4px; }
+
+/* ── Alive again ──────────────────────────────────────────────────────────── */
+/* A wave runs down the screen as it wakes up. */
+.root[data-act='alive'] .piece:not([data-pressed]) .body { animation: wake 300ms ease-out calc(var(--y) * 34ms) both; }
+@keyframes wake {
+  40% { translate: 0 -5px; }
+}
+.toast {
+  position: absolute;
+  inset: calc(var(--ch) * 2.1) 0 auto 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 11px 15px 13px;
+  border-radius: 7px;
+  background: #123626;
+  color: #b9ffd6;
+  font: 600 15px/1 var(--font-ui);
+  box-shadow: inset 0 0 0 2px var(--color-fix), 0 5px 0 #05070d;
+  opacity: 0;
+  translate: 0 -46px;
+}
+.root[data-act='alive'] .toast { opacity: 1; translate: none; transition: translate 240ms var(--ease-snap) 110ms, opacity 100ms 110ms; }
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 24px;
+  height: 34px;
+  transform: translate(calc(var(--cw) * 12.4), calc(var(--ch) * 6));
+  visibility: hidden;
+}
+.root:not([data-act='broken']) .cursor { visibility: visible; }

@@ -1,0 +1,352 @@
+'use client';
+// The browser's side of the game: the latest snapshot from the server, where the player is looking,
+// and an ordered queue of commands. Nothing here decides a reward.
+import { create } from 'zustand';
+import { ECONOMY } from '@/game/config/economy';
+import { EFFECTS } from '@/game/config/equipment';
+import type { Command } from '@/game/engine/schema';
+import { toSnapshot } from '@/game/engine/snapshot';
+import { contractHealth, newWorld } from '@/game/engine/world';
+import type { Bug, Contract, GameEvent, Snapshot } from '@/game/types';
+import type { IconName } from '@/components/icons';
+
+export type Screen = 'office' | 'workspace';
+export type Overlay = 'contracts' | 'shop' | 'team' | 'career' | 'settings' | 'account';
+export interface Account {
+  email: string | null;
+  isGuest: boolean;
+}
+export interface Toast {
+  id: number;
+  text: string;
+  tone: 'info' | 'good' | 'bad' | 'ai' | 'gold';
+  title?: string;
+  icon?: IconName;
+}
+export interface CommandResult {
+  snapshot: Snapshot;
+  events: GameEvent[];
+}
+export class CommandError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+interface GameState {
+  snap: Snapshot;
+  /** False until the server knows this player; until then the opening contract runs locally. */
+  live: boolean;
+  account: Account | null;
+  /** Server clock minus this device's clock. */
+  offset: number;
+  link: 'ok' | 'lost';
+  screen: Screen;
+  overlay: Overlay | null;
+  /** Whose file is open on the team screen. */
+  agentId: string | null;
+  contractId: string | null;
+  fileIndex: number;
+  /** `index` of the bug being repaired. */
+  openBug: number | null;
+  /** Repairs shown as done while the server confirms them, by bugKey. */
+  pending: Record<string, true>;
+  /** Progress on the bug in hand, 0..1, by bugKey. Only ever drives visuals. */
+  partial: { key: string; value: number } | null;
+  toasts: Toast[];
+}
+
+/** Stable across the switch from the local opening world to the server's copy, unlike ids. */
+export const bugKey = (contract: Pick<Contract, 'seed'>, bug: Pick<Bug, 'index'>) => `${contract.seed}:${bug.index}`;
+
+let ids = 0;
+/** What a first-time visitor plays until the server has created their account. Same seed, same puzzles. */
+export function localSnapshot(): Snapshot {
+  const uuid = () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`;
+  return toSnapshot(newWorld({ now: 0, uuid }, { id: uuid(), seed: 1 }), 0);
+}
+
+export const useGame = create<GameState>(() => {
+  const snap = localSnapshot();
+  return {
+    snap, live: false, account: null, offset: 0, link: 'ok', screen: 'workspace', overlay: null, agentId: null,
+    contractId: snap.contracts.find((c) => c.status === 'active')?.id ?? null, fileIndex: 0, openBug: null,
+    pending: {}, partial: null, toasts: [],
+  };
+});
+const { getState: get, setState: set } = useGame;
+
+export const serverNow = () => Date.now() + get().offset;
+
+// ── Reading ─────────────────────────────────────────────────────────────────
+
+export const activeContracts = (s: Pick<GameState, 'snap'>) => s.snap.contracts.filter((c) => c.status === 'active');
+export const currentContract = (s: Pick<GameState, 'snap' | 'contractId'>) => s.snap.contracts.find((c) => c.id === s.contractId && c.status === 'active') ?? null;
+export const isFixed = (s: Pick<GameState, 'pending'>, contract: Contract, bug: Bug) => bug.status === 'fixed' || bugKey(contract, bug) in s.pending;
+
+/** Health as the player should see it right now, including the repair in hand. */
+export function shownHealth(s: Pick<GameState, 'pending' | 'partial'>, contract: Contract): number {
+  const bugs = contract.bugs.map((b) => (isFixed(s, contract, b) ? { ...b, status: 'fixed' as const } : b));
+  const health = contractHealth({ ...contract, bugs });
+  if (!s.partial) return health;
+  const inHand = bugs.find((b) => bugKey(contract, b) === s.partial!.key && b.status !== 'fixed');
+  if (!inHand) return health;
+  const after = contractHealth({ ...contract, bugs: bugs.map((b) => (b === inHand ? { ...b, status: 'fixed' as const } : b)) });
+  return health + (after - health) * s.partial.value;
+}
+
+/** Tokens right now, extrapolated from the last snapshot. */
+export function tokensNow({ snap }: Pick<GameState, 'snap'>, now = serverNow()): number {
+  const tier = snap.equipment.server;
+  return Math.min(EFFECTS.tokenCap[tier]!, snap.player.tokens + (Math.max(0, now - snap.now) / 60_000) * EFFECTS.tokensPerMinute[tier]!);
+}
+
+// ── Events ──────────────────────────────────────────────────────────────────
+
+type Listener = (events: GameEvent[], result: CommandResult, before: Snapshot) => void;
+const listeners = new Set<Listener>();
+/** Called with everything that happened, in order, after each answer from the server. */
+export function onEvents(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+// ── Talking to the server ───────────────────────────────────────────────────
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const post = (url: string, body: unknown) =>
+  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+/** Keeps trying through network trouble. Safe because every command can be repeated without harm. */
+async function request<T>(url: string, body: unknown): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    let response: Response | null = null;
+    try {
+      response = await post(url, body);
+    } catch {
+      // offline
+    }
+    if (!response || response.status >= 502) {
+      set({ link: 'lost' });
+      await sleep(Math.min(15_000, 700 * 2 ** attempt));
+      continue;
+    }
+    if (get().link !== 'ok') set({ link: 'ok' });
+    const json = await response.json().catch(() => ({}));
+    if (response.ok) return json as T;
+    const { code = 'server', message = 'Something went wrong.', retryMs } = json.error ?? {};
+    const command = body as { type?: string };
+    if ((code === 'too_fast' && (command.type === 'repair' || command.type === 'fix_hotfix')) || (code === 'slow_down' && url === '/api/game')) {
+      await sleep((retryMs ?? 500) + 40);
+      continue;
+    }
+    throw new CommandError(code, message);
+  }
+}
+
+let beginning: Promise<void> | null = null;
+/** Makes sure there is a player on the server. A first visit only does this once the player touches something. */
+export function begin(): Promise<void> {
+  if (get().live) return Promise.resolve();
+  return (beginning ??= (async () => {
+    const { account } = await request<{ account: Account }>('/api/auth', { type: 'guest' });
+    set({ account });
+    accept(await request<CommandResult>('/api/game', { type: 'sync' }));
+  })().catch((error) => {
+    beginning = null;
+    throw error;
+  }));
+}
+
+function accept(result: CommandResult): void {
+  const before = get().snap;
+  const { snapshot } = result;
+  set((s) => {
+    const next: Partial<GameState> = { snap: snapshot, live: true, offset: snapshot.now - Date.now() };
+    // Server caught up: drop optimistic marks it has confirmed or that belong to finished contracts.
+    const open = new Set(snapshot.contracts.flatMap((c) => c.bugs.filter((b) => b.status !== 'fixed').map((b) => bugKey(c, b))));
+    next.pending = Object.fromEntries(Object.entries(s.pending).filter(([key]) => open.has(key)));
+    if (!s.live) next.contractId = snapshot.contracts.find((c) => c.status === 'active')?.id ?? null;
+    else if (s.contractId && !snapshot.contracts.some((c) => c.id === s.contractId && c.status === 'active')) Object.assign(next, { contractId: null, openBug: null, partial: null });
+    return next;
+  });
+  if (result.events.length) for (const listener of listeners) listener(result.events, result, before);
+  scheduleSync();
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+/** A command, or a function that writes it once everything before it in the queue has been answered. */
+export type Order = Command | ((snap: Snapshot) => Command | null);
+
+/** Queues a command. Resolves with the answer, or null if it was refused (the player has been told why). */
+export function send(order: Order, { quiet = false } = {}): Promise<CommandResult | null> {
+  const run = queue.then(async () => {
+    try {
+      await begin();
+      const command = typeof order === 'function' ? order(get().snap) : order;
+      if (!command) return null;
+      const result = await request<CommandResult>('/api/game', command);
+      accept(result);
+      return result;
+    } catch (error) {
+      if (!(error instanceof CommandError)) throw error;
+      if (error.code === 'signed_out') set({ overlay: 'account' });
+      else if (!quiet) toast(error.message, 'bad');
+      if (error.code !== 'signed_out') void refresh();
+      return null;
+    }
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+/** After a refusal, fetch the truth. Outside `send` so a refused sync can never loop. */
+async function refresh() {
+  try {
+    accept(await request<CommandResult>('/api/game', { type: 'sync' }));
+  } catch {
+    // The next scheduled sync tries again.
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Next check-in: when the soonest agent job should be done, otherwise every 25 seconds. Never while hidden. */
+function scheduleSync(): void {
+  clearTimeout(timer);
+  if (typeof document === 'undefined' || document.hidden) return;
+  const now = serverNow();
+  const { jobs, player } = get().snap;
+  const soonest = Math.min(...jobs.filter((j) => j.status === 'active').map((j) => j.endsAt), player.nextHotfixAt ?? Infinity, now + 25_000);
+  timer = setTimeout(() => void send({ type: 'sync' }, { quiet: true }), Math.max(1200, soonest - now + 150));
+}
+
+/** Shows what the server already knew when it rendered the page. Call before the first paint. */
+export function hydrate(initial: Snapshot | null, account: Account | null): void {
+  if (!initial || get().live) return;
+  const active = initial.contracts.find((c) => c.status === 'active');
+  const wasAway = initial.now - initial.player.settledAt > ECONOMY.offlineAfterMs;
+  set({ snap: initial, live: true, account, offset: initial.now - Date.now(), contractId: active?.id ?? null, screen: active && !wasAway ? 'workspace' : 'office' });
+}
+
+/** Starts background upkeep. Returns a cleanup function. */
+export function connect(): () => void {
+  if (get().live) void send({ type: 'sync' }, { quiet: true });
+  let visibleSince = document.hidden ? 0 : Date.now();
+  let seconds = 0;
+  const pauseClock = () => {
+    if (visibleSince) seconds += (Date.now() - visibleSince) / 1000;
+    visibleSince = 0;
+  };
+  const onVisibility = () => {
+    if (document.hidden) {
+      pauseClock();
+      clearTimeout(timer);
+    } else {
+      visibleSince = Date.now();
+      if (get().live) void send({ type: 'sync' }, { quiet: true });
+    }
+  };
+  const onLeave = () => {
+    pauseClock();
+    if (get().live && seconds >= 1) navigator.sendBeacon('/api/game', new Blob([JSON.stringify({ type: 'session', seconds: Math.round(seconds) })], { type: 'application/json' }));
+    seconds = 0;
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onLeave);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onLeave);
+  };
+}
+
+// ── Things the player does ──────────────────────────────────────────────────
+
+export function toast(text: string, tone: Toast['tone'] = 'info', extra: Pick<Toast, 'title' | 'icon'> = {}): void {
+  const id = ++ids;
+  set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, ...extra }] }));
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3600);
+}
+
+export const goTo = (screen: Screen, overlay: Overlay | null = null) => {
+  closeBug();
+  set({ screen, overlay });
+};
+export const openOverlay = (overlay: Overlay | null) => set({ overlay });
+export function openContract(contractId: string, fileIndex = 0): void {
+  closeBug();
+  set({ contractId, fileIndex, screen: 'workspace', overlay: null });
+}
+export function openFile(fileIndex: number): void {
+  closeBug();
+  set({ fileIndex });
+}
+
+const target = (contractSeed: number, bugIndex: number) => (snap: Snapshot) => {
+  const contract = snap.contracts.find((c) => c.seed === contractSeed && c.status === 'active');
+  const bug = contract?.bugs.find((b) => b.index === bugIndex);
+  return contract && bug ? { contractId: contract.id, bugId: bug.id } : null;
+};
+
+/** Tells the server the player has this bug in hand, so agents leave it alone and its clock starts. */
+export function claimBug(contract: Contract, bug: Bug): void {
+  const find = target(contract.seed, bug.index);
+  void send((snap) => {
+    const at = find(snap);
+    return at && { type: 'claim', ...at };
+  }, { quiet: true });
+}
+export function openBugAt(contract: Contract, bug: Bug): void {
+  if (get().openBug === bug.index) return;
+  closeBug();
+  set({ openBug: bug.index, partial: null });
+  claimBug(contract, bug);
+}
+/** Puts the current bug back without fixing it. */
+export function closeBug(): void {
+  const { openBug, pending } = get();
+  const contract = currentContract(get());
+  if (openBug === null) return;
+  const bug = contract?.bugs.find((b) => b.index === openBug);
+  set({ openBug: null, partial: null });
+  if (!contract || !bug || bug.status === 'fixed' || bugKey(contract, bug) in pending) return;
+  const find = target(contract.seed, bug.index);
+  void send((snap) => {
+    const at = find(snap);
+    return at && { type: 'release', ...at };
+  }, { quiet: true });
+}
+/** Shows the repair as done right away and sends the answer. If the server disagrees, the damage returns. */
+export function repairBug(contract: Contract, bug: Bug, solution: unknown): Promise<CommandResult | null> {
+  const key = bugKey(contract, bug);
+  set((s) => ({ pending: { ...s.pending, [key]: true }, partial: s.partial?.key === key ? null : s.partial }));
+  const find = target(contract.seed, bug.index);
+  return send((snap) => {
+    const at = find(snap);
+    return at && { type: 'repair', ...at, solution };
+  }).then((result) => {
+    if (!result) set((s) => ({ pending: Object.fromEntries(Object.entries(s.pending).filter(([k]) => k !== key)) }));
+    return result;
+  });
+}
+export const setPartial = (key: string, value: number) => set({ partial: { key, value } });
+
+/** Combo as the server will count it; it lapses after the coffee's window. */
+export function comboNow({ snap }: Pick<GameState, 'snap'>, now = serverNow()): number {
+  const { combo, lastFixAt } = snap.player;
+  const window = EFFECTS.comboWindowMs[snap.equipment.coffee]! + 15_000;
+  return combo > 1 && lastFixAt !== null && now - lastFixAt < window ? combo : 0;
+}
+export const comboPay = ({ snap }: Pick<GameState, 'snap'>, combo: number) => Math.min(EFFECTS.comboCap[snap.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, combo - 1));
+
+export async function signOutAndReload(): Promise<void> {
+  await request('/api/auth', { type: 'sign_out' });
+  location.reload();
+}
+/** Throws CommandError with a message fit for the form. */
+export async function authenticate(type: 'sign_in' | 'sign_up', email: string, password: string): Promise<{ confirmEmail: boolean }> {
+  if (type === 'sign_up') await begin();
+  const result = await request<{ account: Account; confirmEmail: boolean }>('/api/auth', { type, email, password });
+  if (type === 'sign_in') location.reload();
+  else set({ account: result.account });
+  return result;
+}

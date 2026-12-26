@@ -1,0 +1,28 @@
+/*
+  Screen themes from the shop. They recolour surfaces, text and syntax only. What a colour means never changes:
+  rot is warm, repaired is green, broken is red, agents are violet, money is gold.
+*/
+html[data-theme='theme_phosphor'] {
+  --color-void: #030a06; --color-well: #050e08; --color-bay: #08140c; --color-deck: #0c1e12; --color-slab: #143422; --color-seam: #1f4c31;
+  --color-ink: #dcf8e3; --color-ink-2: #a5d6b3; --color-ink-3: #74a685;
+  --color-syn-keyword: #9dff9d; --color-syn-string: #d6f06a; --color-syn-number: #f4e27a; --color-syn-fn: #6fe0b8;
+  --color-syn-type: #57d0c0; --color-syn-prop: #b7f0a8; --color-syn-punct: #7db98c; --color-syn-comment: #568c69;
+}
+html[data-theme='theme_sherbet'] {
+  --color-void: #140b18; --color-well: #190f1f; --color-bay: #1f1326; --color-deck: #2b1b35; --color-slab: #3c2748; --color-seam: #533763;
+  --color-ink: #fbeef6; --color-ink-2: #dac2d8; --color-ink-3: #ab8eac;
+  --color-syn-keyword: #ff9fd0; --color-syn-string: #ffe2a0; --color-syn-number: #ffc27a; --color-syn-fn: #a7d8ff;
+  --color-syn-type: #9ff0d8; --color-syn-prop: #ffb8a8; --color-syn-punct: #c3a3c6; --color-syn-comment: #92729a;
+}
+html[data-theme='theme_blueprint'] {
+  --color-void: #04122a; --color-well: #071937; --color-bay: #0a2145; --color-deck: #0f2d5c; --color-slab: #193f7a; --color-seam: #2c5798;
+  --color-ink: #f1f7ff; --color-ink-2: #c0d8f7; --color-ink-3: #8db0db;
+  --color-syn-keyword: #cfe3ff; --color-syn-string: #9fe3ff; --color-syn-number: #ffe08a; --color-syn-fn: #8fc7ff;
+  --color-syn-type: #7fe6e0; --color-syn-prop: #ffc9a8; --color-syn-punct: #9dbbe0; --color-syn-comment: #7198c9;
+}
+html[data-theme='theme_gold'] {
+  --color-void: #0d0a05; --color-well: #120e07; --color-bay: #181309; --color-deck: #241d0e; --color-slab: #362c17; --color-seam: #524425;
+  --color-ink: #fff6dc; --color-ink-2: #dfcd9f; --color-ink-3: #ad9966;
+  --color-syn-keyword: #ffd35e; --color-syn-string: #e9e2b0; --color-syn-number: #ffb35c; --color-syn-fn: #ffe9a8;
+  --color-syn-type: #d6c27a; --color-syn-prop: #ffcf9a; --color-syn-punct: #b8a26a; --color-syn-comment: #857448;
+}

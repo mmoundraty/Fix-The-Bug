@@ -1,0 +1,1 @@
+ALTER TABLE "PlayerAgent" ADD COLUMN "leftAt" TIMESTAMP(3);

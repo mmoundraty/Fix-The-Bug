@@ -1,0 +1,101 @@
+.settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 520px));
+  align-items: start;
+  gap: 2.4rem 4.5rem;
+}
+.column { display: grid; gap: 2.4rem; }
+.settings h2,
+.settings legend { margin-bottom: 0.8rem; font-size: 17px; }
+.settings p { margin-bottom: 0.9rem; color: var(--color-ink-2); font-size: 15px; line-height: 1.5; }
+.settings p b { color: var(--color-ink); font-weight: 600; }
+
+.fader {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr) 3rem;
+  align-items: center;
+  gap: 1rem;
+  min-height: 44px;
+  font-size: 15px;
+}
+.fader output { color: var(--color-ink-2); font: 400 13px/1 var(--font-hud); text-align: right; }
+/* A row of LEDs behind a keycap. */
+.fader input {
+  width: 100%;
+  height: 32px;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+.fader input:active { cursor: grabbing; }
+.fader input::-webkit-slider-runnable-track {
+  height: 12px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--color-well) 7px 10px),
+    linear-gradient(90deg, var(--color-fix) calc(var(--v) * 100%), var(--color-slab) 0);
+}
+.fader input::-moz-range-track {
+  height: 12px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--color-well) 7px 10px),
+    linear-gradient(90deg, var(--color-fix) calc(var(--v) * 100%), var(--color-slab) 0);
+}
+.fader input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 30px;
+  margin-top: -11px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent 9px, var(--color-key-edge) 9px 13px, transparent 13px) center / 100% 14px no-repeat var(--color-key);
+  box-shadow: 0 4px 0 var(--color-key-edge);
+}
+.fader input::-moz-range-thumb {
+  width: 22px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-key);
+  box-shadow: 0 4px 0 var(--color-key-edge);
+}
+
+.motion { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
+.motion label:focus-within { outline: 2px solid var(--color-key); outline-offset: 2px; }
+
+.keys dl { display: grid; gap: 0.6rem; }
+.keys div { display: grid; grid-template-columns: 10.5rem 1fr; align-items: center; gap: 1rem; font-size: 15px; }
+.keys kbd {
+  display: inline-block;
+  padding: 0.3rem 0.55rem 0.35rem;
+  border-radius: 4px;
+  background: var(--color-slab);
+  box-shadow: 0 3px 0 #161d30;
+  font: 400 13px/1 var(--font-hud);
+}
+.keys dd { color: var(--color-ink-2); }
+@media (hover: none) {
+  .keys { display: none; }
+}
+
+.settings :is(input[type='text'], input[type='email'], input[type='password']) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 2px solid var(--color-seam);
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-size: 16px;
+}
+.settings :is(input[type='text'], input[type='email'], input[type='password']):focus-visible { border-color: var(--color-key); outline: none; }
+.name { display: flex; align-items: center; gap: 0.7rem; }
+.form { display: grid; gap: 0.9rem; }
+.form label { display: grid; gap: 0.35rem; font-size: 14px; color: var(--color-ink-2); }
+.form small { color: var(--color-ink-3); font-size: 13px; }
+.settings .error { margin: 0; color: var(--color-err); }
+.settings .careful { padding-left: 0.8rem; border-left: 4px solid var(--color-warn); }
+@media (max-width: 960px) {
+  .settings { grid-template-columns: minmax(0, 560px); }
+}
+@media (max-width: 760px) {
+  .fader { grid-template-columns: minmax(0, 1fr) 3rem; gap: 0 1rem; }
+  .fader input { grid-row: 2; grid-column: 1 / -1; height: 40px; }
+}

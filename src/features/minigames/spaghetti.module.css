@@ -1,0 +1,133 @@
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 18px;
+  align-items: center;
+  padding: 0 18px 18px 12px;
+  user-select: none;
+}
+/* A shallow tray. Knots stay inside. */
+.board {
+  position: relative;
+  height: 356px;
+  border-radius: 9px;
+  background: conic-gradient(from 270deg at 2px 2px, #212a45 25%, transparent 0) 10px 14px / 22px 22px #131929;
+  box-shadow: inset 0 6px 0 #0b0f1b, inset 0 -2px 0 #26304d;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* A knot is a nest of pasta until everything tied to it is free. Then it is a key. */
+.knot {
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  width: 48px;
+  height: 48px;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+  will-change: transform;
+}
+.knot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 rgb(4 6 12 / 0.45));
+  transition: scale 80ms ease-out;
+}
+.knot:hover svg {
+  scale: 1.07;
+}
+.knot:focus-visible svg {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+.knot[data-held] {
+  z-index: 2;
+  cursor: grabbing;
+}
+.knot[data-held] svg {
+  filter: drop-shadow(0 13px 3px rgb(4 6 12 / 0.45));
+}
+.nest,
+.cap {
+  transition: scale 180ms var(--ease-snap), opacity 90ms;
+}
+.cap {
+  scale: 0.4;
+  opacity: 0;
+}
+.knot[data-free] .cap {
+  scale: 1;
+  opacity: 1;
+}
+.knot[data-free] .nest {
+  scale: 0.6;
+  opacity: 0;
+}
+
+/* A little counter, the kind you click with your thumb. */
+.tally {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 11px 10px 19px;
+  border-radius: 9px;
+  background: var(--color-key);
+  box-shadow: inset 0 -8px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 4px 0 #05070d;
+  color: #5d5648;
+  font: 400 13px var(--font-hud);
+}
+.tally p {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 68px;
+  border-radius: 5px;
+  background: #1d1220;
+  box-shadow: inset 0 5px 0 #0c0710;
+  color: var(--color-rot-5);
+  font-size: 44px;
+}
+.tally strong {
+  font-weight: 400;
+}
+.bench[data-solved] .tally p {
+  background: #0e3b26;
+  color: #d6ffe6;
+}
+
+.bench[data-compact] {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 0 8px 10px;
+}
+.bench[data-compact] .board {
+  height: 334px;
+}
+.bench[data-compact] .tally {
+  position: relative;
+  padding: 6px 7px 12px;
+  box-shadow: inset 0 -6px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 3px 0 #05070d;
+}
+.bench[data-compact] .tally p {
+  height: 28px;
+  padding-right: 96px;
+  font-size: 22px;
+}
+.bench[data-compact] .tally span {
+  position: absolute;
+  top: 13px;
+  left: calc(50% - 26px);
+  color: var(--color-rot-5);
+}
+.bench[data-compact][data-solved] .tally span {
+  color: var(--color-fix);
+}

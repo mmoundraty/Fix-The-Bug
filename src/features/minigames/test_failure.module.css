@@ -1,0 +1,290 @@
+/* A rack of old meters above the lines of code that feed them. */
+.stage {
+  --face: 88px;
+  container: stage / inline-size;
+  position: relative;
+  padding: 16px 14px 14px;
+  background: var(--color-bay);
+  border-radius: 0 0 7px 7px;
+  user-select: none;
+}
+.stage p {
+  margin: 0;
+}
+
+/* ── Meters ───────────────────────────────────────────────────────────────── */
+.rack {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 218px));
+  justify-content: center;
+  gap: 12px;
+}
+.meter {
+  --edge: #3a1a26;
+  position: relative;
+  padding: 6px 6px 14px;
+  border-radius: 8px;
+  background: #35243a;
+  box-shadow: inset 0 -7px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 0 #05070d;
+  text-align: center;
+  rotate: var(--r);
+  translate: 0 var(--y);
+  transition: rotate 260ms var(--ease-snap), translate 260ms var(--ease-snap), background-color 120ms, opacity 120ms;
+}
+.face {
+  position: relative;
+  height: var(--face);
+  border-radius: 4px;
+  background: #cdb693;
+  box-shadow: inset 0 3px 0 rgb(60 20 20 / 0.35), inset 0 0 0 2px rgb(60 20 20 / 0.22);
+  overflow: hidden;
+  transition: background-color 120ms;
+}
+/* Rust in one corner, until it works. */
+.face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  scale: var(--flip) 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23742f34' d='M4 0h5v1H4zM6 1h3v1H6zM7 2h2v1H7zM8 3h1v2H8z'/%3E%3Cpath fill='%23ab4a38' d='M2 0h1v1H2zM5 1h1v1H5zM5 0h2v1H5zM8 2h1v1H8zM6 2h1v1H6z'/%3E%3Cpath fill='%23e88148' d='M0 0h1v1H0zM3 1h1v1H3zM7 1h1v1H7zM7 3h1v1H7z'/%3E%3C/svg%3E") right top / 36px 20px no-repeat;
+}
+.meter[data-ok] .face::after {
+  opacity: 0;
+  transition: opacity 160ms;
+}
+.face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scale {
+  fill: none;
+  stroke: #6b4a3c;
+  stroke-width: 1.6;
+}
+.green {
+  fill: none;
+  stroke: #2f9a63;
+  stroke-width: 9;
+}
+.needle {
+  fill: none;
+  stroke: #b3172a;
+  stroke-width: 3;
+}
+.now {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  min-width: 40px;
+  padding: 4px 8px 3px;
+  border-radius: 5px 5px 0 0;
+  background: #2a1c2c;
+  color: #ffd9c9;
+  font: 400 17px/1 var(--font-hud);
+}
+.now b {
+  display: block;
+  font-weight: 400;
+  animation: tick 110ms ease-out;
+}
+.expr {
+  padding-top: 8px;
+  font: 500 13px/1.3 var(--font-code);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.expr b {
+  font-weight: 600;
+}
+.want {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 2px 0 1px;
+  font: 400 16px/1.35 var(--font-hud);
+  color: var(--color-ink);
+}
+.want svg {
+  color: var(--color-err);
+}
+.meter[data-ok] {
+  --edge: #23834f;
+  background: #263455;
+  rotate: 0deg;
+  translate: 0 0;
+}
+.meter[data-ok] .face { background: #dcf5e4; box-shadow: inset 0 3px 0 rgb(10 60 40 / 0.25), inset 0 0 0 2px rgb(10 60 40 / 0.16); }
+.meter[data-ok] .scale { stroke: #7fa593; }
+.meter[data-ok] .green { stroke: #3fce82; }
+.meter[data-ok] .needle { stroke: #14402c; }
+.meter[data-ok] .now { background: #14402c; color: #b9ffd6; }
+.meter[data-ok] .want svg { color: var(--color-fix); }
+/* While a dial is held, the meters it moves stand out. */
+.meter[data-held='true'] { translate: 0 calc(var(--y) - 4px); }
+.meter[data-held='false'] { opacity: 0.45; }
+
+/* ── The code, with a thumbwheel for every number ─────────────────────────── */
+.code {
+  max-width: 760px;
+  margin: 16px auto 0;
+  padding: 8px 14px 9px;
+  border-radius: 6px;
+  background: var(--color-well);
+  box-shadow: inset 0 3px 0 #070a13;
+  font: 500 14px/20px var(--font-code);
+  color: var(--color-syn-punct);
+}
+.code > p i {
+  font-style: normal;
+  color: var(--color-syn-keyword);
+}
+.lines {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 8px 22px;
+  padding: 5px 0 6px 20px;
+}
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.prop {
+  width: 62px;
+  font-size: 15px;
+}
+.prop i {
+  font-style: normal;
+  color: var(--color-syn-punct);
+}
+.wheel {
+  position: relative;
+  flex: 1;
+  height: 52px;
+  border-radius: 8px;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  outline-offset: 3px;
+}
+.well {
+  position: absolute;
+  inset: 4px 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0a0f1d;
+  box-shadow: 0 0 0 2px #05070d;
+}
+.drum {
+  position: absolute;
+  inset: 0 -24px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.2) 0 3px, transparent 3px calc(100% - 9px), rgb(6 9 18 / 0.45) calc(100% - 9px)),
+    repeating-linear-gradient(90deg, #7c8fc2 0 3px, #526397 3px 9px, #26325a 9px 12px);
+}
+/* It is round: less light towards the ends. */
+.well::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(8 12 24 / 0.88) 0 5%, rgb(8 12 24 / 0.62) 5% 12%, rgb(8 12 24 / 0.34) 12% 22%, transparent 22% 78%, rgb(8 12 24 / 0.34) 78% 88%, rgb(8 12 24 / 0.62) 88% 95%, rgb(8 12 24 / 0.88) 95%);
+}
+.window {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  margin-left: -32px;
+  padding-bottom: 5px;
+  border-radius: 7px;
+  background: var(--color-key);
+  box-shadow: inset 0 -6px 0 var(--color-key-edge), inset 0 1px 0 #fff, 0 0 0 3px #0a0f1d;
+  color: var(--color-key-ink);
+  font: 400 26px/1 var(--font-hud);
+  transition: transform 90ms ease-out;
+}
+.window::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px auto;
+  height: 4px;
+  background: var(--hue);
+}
+.window b {
+  font-weight: 400;
+  animation: tick 110ms ease-out;
+}
+@keyframes tick {
+  from { transform: scale(1.22, 0.7); }
+}
+.wheel:active .window {
+  transform: translateY(-3px);
+}
+.arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  margin-top: -8px;
+  color: var(--color-key);
+  pointer-events: none;
+}
+.arrow[data-side='left'] { left: 10px; --way: -4px; }
+.arrow[data-side='right'] { right: 10px; --way: 4px; }
+.stage:not([data-touched]) .arrow {
+  animation: nudge 1400ms ease-in-out infinite;
+}
+@keyframes nudge {
+  0%, 55%, 100% { transform: none; }
+  75% { transform: translateX(var(--way)); }
+}
+
+/* ── Fixed ────────────────────────────────────────────────────────────────── */
+.wheel[data-locked] {
+  cursor: default;
+}
+.wheel[data-locked] .window {
+  background: #8ff0b8;
+  box-shadow: inset 0 -6px 0 #2f9a63, inset 0 1px 0 #e4fff0, 0 0 0 3px #0a0f1d;
+}
+.wheel[data-locked] .arrow {
+  display: none;
+}
+.stage[data-solved] .meter {
+  animation: salute 420ms var(--ease-snap) calc(120ms + var(--k) * 90ms) backwards;
+}
+@keyframes salute {
+  0% { transform: none; }
+  30% { transform: translateY(-9px); filter: brightness(1.1); }
+}
+
+/* ── Room is tight ────────────────────────────────────────────────────────── */
+@container stage (max-width: 760px) {
+  .rack[data-count='5'] { gap: 8px; }
+}
+@container stage (max-width: 560px) {
+  .rack { gap: 8px; }
+  .rack[data-count='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rack[data-count='5'] { display: flex; flex-wrap: wrap; }
+  .rack[data-count='5'] .meter { width: calc((100% - 16px) / 3); }
+  .face { height: 56px; }
+  .now { min-width: 34px; font-size: 14px; }
+  .expr { padding-top: 5px; font-size: 11px; }
+  .want { font-size: 14px; gap: 5px; }
+  .meter { padding: 5px 5px 11px; }
+  .code { margin: 12px -6px 0; padding: 6px 10px 7px; font-size: 13px; line-height: 18px; }
+  .lines { grid-template-columns: minmax(0, 1fr); gap: 7px 12px; padding: 4px 0; }
+  .pair { gap: 6px; }
+  .prop { width: 55px; font-size: 13px; }
+  .wheel { height: 46px; }
+  .window { width: 48px; margin-left: -24px; font-size: 21px; }
+  .arrow[data-side='left'] { left: 5px; }
+  .arrow[data-side='right'] { right: 5px; }
+  /* Two rows of meters leave no room for one dial per line. */
+  .code[data-tight] > p { display: none; }
+  .code[data-tight] .lines { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .code[data-tight] .pair:last-child:nth-child(odd) { grid-column: span 2; }
+}

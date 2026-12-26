@@ -1,0 +1,91 @@
+.banner,
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
+  max-width: min(860px, calc(100vw - 1.2rem));
+  padding: 0.6rem 1.2rem 0.9rem 0.7rem;
+  background: #1d3f7d;
+  box-shadow: inset 0 -5px 0 #142c5a, inset 0 2px 0 rgb(255 255 255 / 0.2);
+  color: #fff;
+  text-align: left;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+.banner[data-big],
+.card[data-big] {
+  background: #7a5a14;
+  box-shadow: inset 0 -5px 0 #54400f, inset 0 2px 0 rgb(255 255 255 / 0.25);
+}
+.banner {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  z-index: 45;
+  translate: -50% 0;
+  animation: drop 420ms var(--ease-snap);
+}
+@keyframes drop {
+  from { translate: -50% -140px; }
+}
+.card {
+  visibility: hidden;
+}
+.card[data-shown] {
+  visibility: visible;
+  animation: rise 420ms var(--ease-snap);
+}
+@keyframes rise {
+  from { translate: 0 40px; opacity: 0; }
+}
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 7px 5px;
+  background: #3f8cff;
+  box-shadow: inset 0 -5px 0 #1f56ad, inset 0 2px 0 rgb(255 255 255 / 0.4);
+  font: 400 25px/1 var(--font-hud);
+}
+.banner .badge,
+.card[data-shown] .badge {
+  animation: pop 520ms var(--ease-snap) 160ms both;
+}
+.banner[data-big] .badge,
+.card[data-big] .badge {
+  background: var(--color-coin);
+  box-shadow: inset 0 -5px 0 #b88a1c, inset 0 2px 0 rgb(255 255 255 / 0.5);
+  color: #3a2a04;
+}
+@keyframes pop {
+  from { scale: 0; rotate: -30deg; }
+}
+.words b {
+  display: block;
+  font: 400 20px/1.2 var(--font-hud);
+}
+.words small {
+  color: rgb(255 255 255 / 0.8);
+  font-size: 13px;
+}
+.banner ul,
+.card ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.3rem;
+}
+.banner li,
+.card li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.banner li small,
+.card li small {
+  display: block;
+  color: rgb(255 255 255 / 0.72);
+  font: 400 11px/1.2 var(--font-hud);
+}

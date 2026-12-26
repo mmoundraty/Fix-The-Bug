@@ -1,0 +1,266 @@
+.office {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+}
+
+/* A box with the room's proportions, as large as fits. A tall container moves the camera in on the middle of the room. */
+.stage {
+  --zoom: 1;
+  --fx: 0.5;
+  --fy: 0.5;
+  --w: min(100cqw * var(--zoom), 100cqh * var(--ar));
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: var(--ar);
+  left: calc(50cqw - var(--w) * var(--fx));
+  top: calc(50cqh - var(--w) / var(--ar) * var(--fy));
+}
+@container (max-aspect-ratio: 1/1) {
+  .stage {
+    --zoom: var(--pz);
+    --fx: var(--px);
+    --fy: var(--py);
+  }
+}
+.room {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Label plates: a small dark key on a stem, pinned to a point in the room. */
+.sign {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.sign::after {
+  content: '';
+  width: 2px;
+  height: 10px;
+  background: var(--color-key);
+  box-shadow: 0 0 0 1px var(--color-void);
+}
+.sign button {
+  pointer-events: auto;
+}
+/* Phones: 11 px legends and less padding, so that five plates fit. */
+@container (max-width: 480px) {
+  .sign button {
+    padding-inline: 0.45rem;
+    font-size: 0.6875rem;
+  }
+}
+/* Grows the tap target to 42 px without growing the plate. */
+.sign button::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+/* A picture of a room, not a room: nothing moves and nothing answers to the pointer. */
+.office[data-still] {
+  pointer-events: none;
+}
+.office[data-still] * {
+  animation: none !important;
+}
+.badge {
+  margin-right: -0.2rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 3px;
+  background: var(--color-warn);
+  color: #241500;
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+/* Pointing at a plate or at its object lights up both. */
+.office[data-open~='desk']:has([data-for='desk']:is(:hover, :focus-visible), [data-spot='desk']:hover) [data-spot='desk'] .hull,
+.office[data-open~='contracts']:has([data-for='contracts']:is(:hover, :focus-visible), [data-spot='contracts']:hover) [data-spot='contracts'] .hull,
+.office[data-open~='shop']:has([data-for='shop']:is(:hover, :focus-visible), [data-spot='shop']:hover) [data-spot='shop'] .hull,
+.office[data-open~='team']:has([data-for='team']:is(:hover, :focus-visible), [data-spot='team']:hover) [data-spot='team'] .hull,
+.office[data-open~='career']:has([data-for='career']:is(:hover, :focus-visible), [data-spot='career']:hover) [data-spot='career'] .hull {
+  stroke: var(--color-key);
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+  /* A dark rim keeps the cream readable on the white floors. */
+  filter: drop-shadow(1px 1px 0 var(--color-void)) drop-shadow(-1px -1px 0 var(--color-void));
+}
+.sign button:is(:hover, :focus-visible),
+.office[data-open~='desk']:has([data-spot='desk']:hover) [data-for='desk'],
+.office[data-open~='contracts']:has([data-spot='contracts']:hover) [data-for='contracts'],
+.office[data-open~='shop']:has([data-spot='shop']:hover) [data-for='shop'],
+.office[data-open~='team']:has([data-spot='team']:hover) [data-for='team'],
+.office[data-open~='career']:has([data-spot='career']:hover) [data-for='career'] {
+  --cap: var(--color-key);
+  --edge: var(--color-key-edge);
+  --legend: var(--color-key-ink);
+}
+.office[data-open~='desk'] [data-spot='desk'],
+.office[data-open~='contracts'] [data-spot='contracts'],
+.office[data-open~='shop'] [data-spot='shop'],
+.office[data-open~='team'] [data-spot='team'],
+.office[data-open~='career'] [data-spot='career'] {
+  cursor: pointer;
+}
+
+/* An invisible button over each agent; its name shows on hover and focus. */
+.agent {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -100%);
+  border-radius: 6px;
+}
+.agent:is(:hover, :focus-visible) {
+  z-index: 3;
+}
+.tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 0.25rem 0.4rem;
+  border-radius: 4px;
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-hud);
+  font-size: 0.6875rem;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.agent:is(:hover, :focus-visible) .tag {
+  opacity: 1;
+}
+
+.scroll {
+  animation: scroll 14s steps(var(--n)) infinite;
+}
+@keyframes scroll {
+  to {
+    transform: translateY(var(--to));
+  }
+}
+.sweep {
+  animation: sweep 2.8s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  to {
+    transform: translateY(29px);
+  }
+}
+
+/* Machine lights. Stepped, slow and out of phase, so a room full of them never strobes. */
+.ledA {
+  animation: led 2.6s steps(1) infinite;
+}
+.ledB {
+  animation: led 3.7s steps(1) -1.3s infinite;
+}
+.ledC {
+  animation: led 5.1s steps(1) -2.9s infinite;
+}
+@keyframes led {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 0.25;
+  }
+  62% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.25;
+  }
+  78% {
+    opacity: 1;
+  }
+}
+
+.steam {
+  animation: steam 3.4s ease-in-out infinite;
+}
+@keyframes steam {
+  0%,
+  100% {
+    transform: translateY(1px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-1.5px);
+    opacity: 1;
+  }
+}
+
+/* Two-frame pixel art. */
+.frameA {
+  animation: frame 1.4s steps(1) infinite;
+}
+.frameB {
+  opacity: 0;
+  animation: frame 1.4s steps(1) -0.7s infinite;
+}
+@keyframes frame {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.swimA {
+  animation: swim 7s ease-in-out infinite alternate;
+}
+.swimB {
+  animation: swim 9s ease-in-out -4s infinite alternate-reverse;
+}
+@keyframes swim {
+  from {
+    transform: translate(-5px, -2.5px);
+  }
+  to {
+    transform: translate(7px, 3.5px);
+  }
+}
+.bob {
+  animation: bob 2.8s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(1px);
+  }
+}
+.tail {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: tail 2.6s ease-in-out infinite alternate;
+}
+@keyframes tail {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+
+/* The specimen floats. */
+.hover {
+  animation: hover 4.6s ease-in-out infinite alternate;
+}
+@keyframes hover {
+  to {
+    transform: translateY(-7px);
+  }
+}

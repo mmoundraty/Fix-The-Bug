@@ -1,0 +1,97 @@
+// Local PostgreSQL without Docker: real Postgres binaries from npm, data in .data/pg.
+//   tsx scripts/db.ts start | stop | setup | reset
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import pg from 'pg';
+import { LOCAL_PG_PORT, ROOT, localUrl, usesLocalDb } from './env';
+
+const DATA = path.join(ROOT, '.data', 'pg');
+
+async function binaries(): Promise<{ initdb: string; pg_ctl: string }> {
+  const os = process.platform === 'win32' ? 'windows' : process.platform;
+  return import(`@embedded-postgres/${os}-${process.arch}`);
+}
+
+async function canConnect(): Promise<boolean> {
+  const client = new pg.Client({ connectionString: localUrl('postgres'), connectionTimeoutMillis: 1500 });
+  try {
+    await client.connect();
+    await client.end();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function startLocalDb(): Promise<void> {
+  if (await canConnect()) return;
+  const { initdb, pg_ctl } = await binaries();
+  if (!existsSync(path.join(DATA, 'PG_VERSION'))) {
+    mkdirSync(path.dirname(DATA), { recursive: true });
+    execFileSync(initdb, ['-D', DATA, '-U', 'postgres', '-A', 'trust', '-E', 'UTF8', '--locale=C'], { stdio: 'ignore' });
+  }
+  // Loopback only: this database uses trust auth and must never be reachable from the network.
+  spawnSync(pg_ctl, ['-D', DATA, '-l', path.join(DATA, 'server.log'), '-o', `-p ${LOCAL_PG_PORT} -h 127.0.0.1`, '-W', 'start'], {
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 60; i++) {
+    if (await canConnect()) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Local Postgres did not start. See ${path.join(DATA, 'server.log')}`);
+}
+
+export async function stopLocalDb(): Promise<void> {
+  const { pg_ctl } = await binaries();
+  spawnSync(pg_ctl, ['-D', DATA, '-m', 'fast', 'stop'], { stdio: 'ignore' });
+}
+
+export async function createDatabase(name: string, { drop = false } = {}): Promise<void> {
+  if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`Bad database name: ${name}`);
+  const client = new pg.Client({ connectionString: localUrl('postgres') });
+  await client.connect();
+  try {
+    if (drop) await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+    if (!rowCount) await client.query(`CREATE DATABASE ${name}`);
+  } finally {
+    await client.end();
+  }
+}
+
+const run = (args: string[], url: string) =>
+  execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } });
+
+/** Applies migrations and seeds reference data. Safe to run repeatedly. */
+export function migrateAndSeed(url: string): void {
+  run([path.join(ROOT, 'node_modules/prisma/build/index.js'), 'migrate', 'deploy'], url);
+  run(['--import', 'tsx', path.join(ROOT, 'prisma/seed.ts')], url);
+}
+
+async function main(command: string | undefined) {
+  if (!usesLocalDb()) throw new Error('DATABASE_URL is not the local database; these commands only manage the local one.');
+  const name = new URL(process.env.DATABASE_URL!).pathname.slice(1);
+  switch (command) {
+    case 'start':
+      await startLocalDb();
+      return console.log(`Postgres ready on 127.0.0.1:${LOCAL_PG_PORT}`);
+    case 'stop':
+      return stopLocalDb();
+    case 'setup':
+    case 'reset':
+      await startLocalDb();
+      await createDatabase(name, { drop: command === 'reset' });
+      return migrateAndSeed(process.env.DATABASE_URL!);
+    default:
+      throw new Error('Usage: tsx scripts/db.ts start|stop|setup|reset');
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main(process.argv[2]).catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

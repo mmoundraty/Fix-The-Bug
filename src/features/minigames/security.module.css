@@ -1,0 +1,325 @@
+/* Padlocks hanging on tiles, and one big lock on the side that keeps count. */
+.bench {
+  --cell: min(108px, (100cqw - 172px) / var(--cols), 366px / var(--rows));
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto 132px;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 18px 18px;
+  user-select: none;
+}
+.field {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-auto-rows: var(--cell);
+  width: calc(var(--cols) * var(--cell));
+  margin: 0 auto;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.field[data-held] {
+  cursor: grabbing;
+}
+.field:focus-visible {
+  outline: 2px solid var(--color-ink-3);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.tile {
+  margin: 2px;
+  border-radius: 8px;
+  background: #232c48;
+  box-shadow: inset 0 -5px 0 #151b2e;
+  transition: background 120ms, box-shadow 120ms;
+}
+.tile:hover {
+  background: #2b3657;
+  transition-duration: 80ms;
+}
+.tile[data-on] {
+  background: #38366b;
+  box-shadow: inset 0 -5px 0 #211f45;
+}
+.cable,
+.top {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cable path {
+  fill: none;
+  stroke: #4c3c94;
+  stroke-width: 17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cable g path:nth-child(2) {
+  stroke: #9a82f2;
+  stroke-width: 15;
+}
+.cable g path:nth-child(3) {
+  stroke: #dcd2ff;
+  stroke-width: 3.5;
+}
+.cable .pulse {
+  stroke: #fff;
+  stroke-width: 9;
+  stroke-dasharray: 14 200;
+  stroke-dashoffset: 15;
+  opacity: 0;
+}
+.anchor {
+  fill: var(--color-key);
+  stroke: var(--color-key-edge);
+  stroke-width: 4;
+}
+
+/* Walls are solid. They do not care how good the line looked so far. */
+.upright,
+.lying {
+  position: absolute;
+  border-radius: 4px;
+  background: var(--color-key);
+  box-shadow: inset 0 -5px 0 var(--color-key-edge), 0 3px 0 rgb(4 6 12 / 0.55);
+}
+.upright {
+  top: calc(var(--y) * var(--cell) - 3px);
+  left: calc(var(--x) * var(--cell) - 6px);
+  width: 12px;
+  height: calc(var(--cell) + 4px);
+}
+.lying {
+  top: calc(var(--y) * var(--cell) - 8px);
+  left: calc(var(--x) * var(--cell) - 3px);
+  width: calc(var(--cell) + 6px);
+  height: 15px;
+}
+
+/* ── Padlocks ────────────────────────────────────────────────────────────── */
+.lock {
+  --body: var(--color-rot-4);
+  --dark: var(--color-rot-2);
+  --light: var(--color-rot-5);
+  --key: #230c12;
+  --iron: #a0604c;
+  --iron-dark: #4a222b;
+  position: absolute;
+  top: calc(var(--y) * var(--cell));
+  left: calc(var(--x) * var(--cell));
+  width: var(--cell);
+  height: var(--cell);
+  pointer-events: none;
+}
+.lock svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 40%;
+}
+.lock rect,
+.lock path {
+  transition: fill 90ms, stroke 90ms;
+}
+.shackle {
+  transform: translateY(-9px) rotate(-24deg);
+  transform-origin: 36px 52px;
+  transition: transform 170ms var(--ease-snap);
+}
+.rust {
+  fill: var(--color-rot-3);
+}
+.lock[data-on] {
+  --body: #cbbcff;
+  --dark: #6350ad;
+  --light: #f3efff;
+  --key: #2c2160;
+  --iron: #e6ebfa;
+  --iron-dark: #6f7db0;
+}
+.lock[data-on] .rust {
+  opacity: 0;
+}
+.lock[data-on] .shackle {
+  transform: none;
+}
+/* It hangs on the cable now, so it swings. */
+.lock[data-on] svg {
+  animation: swing 520ms ease-out;
+}
+@keyframes swing {
+  0% { transform: translateY(3px) rotate(0deg); }
+  20% { transform: rotate(-11deg); }
+  45% { transform: rotate(7deg); }
+  70% { transform: rotate(-3deg); }
+}
+
+/* The loose end. It wants to be pulled. */
+.grip circle {
+  fill: #4c3c94;
+}
+.grip circle:nth-child(2) {
+  fill: #e4dbff;
+}
+.grip circle:nth-child(3) {
+  fill: #8b70ee;
+}
+.grip path {
+  fill: #fff;
+}
+.grip {
+  animation: beckon 1.5s ease-in-out infinite;
+}
+@keyframes beckon {
+  50% { transform: scale(1.2); }
+}
+.field[data-held] .grip {
+  animation: none;
+  transform: scale(1.15);
+}
+
+/* ── The big one ─────────────────────────────────────────────────────────── */
+.master {
+  position: relative;
+  padding-top: 62px;
+}
+.master > svg {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  width: 120px;
+  height: 84px;
+  overflow: visible;
+  transform: translateY(-13px) rotate(-17deg);
+  transform-origin: 26px 80px;
+  transition: transform 180ms var(--ease-snap) 510ms;
+}
+.master path {
+  fill: none;
+  stroke: #56628e;
+  stroke-width: 22;
+}
+.master path + path {
+  stroke: #8f9cc8;
+  stroke-width: 13;
+}
+.body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 11px 10px 19px;
+  border-radius: 9px;
+  background: var(--color-key);
+  box-shadow: inset 0 -8px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 4px 0 #05070d;
+  color: #5d5648;
+  font: 400 13px var(--font-hud);
+}
+.body p {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 68px;
+  border-radius: 5px;
+  background: #1d1220;
+  box-shadow: inset 0 5px 0 #0c0710;
+  color: var(--color-rot-5);
+  font-size: 44px;
+}
+.body strong {
+  font-weight: 400;
+}
+
+/* ── Every shackle once more, in a wave along the cable. Then the big one. ── */
+.bench[data-solved] .field {
+  cursor: default;
+}
+.bench[data-solved] .tile {
+  background: #1b4a38;
+  box-shadow: inset 0 -5px 0 #0e2c21;
+  transition-delay: calc(var(--i) * var(--beat));
+}
+.bench[data-solved] .lock {
+  --body: var(--color-fix);
+  --dark: #1f7447;
+  --light: #c9ffe0;
+  --key: #0b3a20;
+}
+.bench[data-solved] .lock rect,
+.bench[data-solved] .lock path {
+  transition-delay: calc(var(--i) * var(--beat));
+}
+.bench[data-solved] .shackle {
+  animation: slam 260ms var(--ease-out-soft) calc(var(--i) * var(--beat));
+}
+@keyframes slam {
+  0% { transform: none; }
+  45% { transform: translateY(-13px); }
+  75% { transform: translateY(2px); }
+}
+.bench[data-solved] .lock svg {
+  animation: thud 260ms var(--ease-out-soft) calc(var(--i) * var(--beat));
+}
+@keyframes thud {
+  70% { transform: none; }
+  80% { transform: translateY(4px) scale(1.05, 0.95); }
+}
+.bench[data-solved] .pulse {
+  opacity: 1;
+  animation: surge 500ms linear both;
+}
+@keyframes surge {
+  to { stroke-dashoffset: -100; }
+}
+.bench[data-solved] .grip {
+  animation: none;
+  transform: scale(0);
+  transition: transform 160ms ease-in;
+}
+.bench[data-solved] .master > svg {
+  transform: none;
+}
+.bench[data-solved] .body p {
+  background: #0e3b26;
+  color: #d6ffe6;
+  transition: background 10ms 550ms, color 10ms 550ms;
+}
+
+/* ── Phones: the count moves below the field. ────────────────────────────── */
+.bench[data-compact] {
+  --cell: min(92px, (100cqw - 4px) / var(--cols), 312px / var(--rows));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 8px 12px;
+}
+.bench[data-compact] .master {
+  padding: 0;
+}
+.bench[data-compact] .master > svg {
+  display: none;
+}
+.bench[data-compact] .body {
+  padding: 6px 7px 12px;
+  box-shadow: inset 0 -6px 0 var(--color-key-edge), inset 0 2px 0 rgb(255 255 255 / 0.5), 0 3px 0 #05070d;
+}
+.bench[data-compact] .body p {
+  height: 28px;
+  padding-right: 56px;
+  font-size: 22px;
+}
+.bench[data-compact] .body span {
+  position: absolute;
+  top: 13px;
+  left: calc(50% - 4px);
+  color: var(--color-rot-5);
+}
+.bench[data-compact][data-solved] .body span {
+  color: var(--color-fix);
+}

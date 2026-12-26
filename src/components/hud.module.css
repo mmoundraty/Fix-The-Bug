@@ -1,0 +1,178 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  height: 60px;
+  padding: 0 0.7rem 0 1rem;
+  border-bottom: 1px solid var(--color-seam);
+  background: var(--color-void);
+  white-space: nowrap;
+}
+.bar[data-empty] {
+  border-color: transparent;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: left;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 5px 4px;
+  background: #3f8cff;
+  color: #fff;
+  font: 400 20px/1 var(--font-hud);
+  box-shadow: inset 0 -5px 0 #1f56ad, inset 0 2px 0 rgb(255 255 255 / 0.35);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.career b {
+  display: block;
+  margin-bottom: 5px;
+  font: 400 12px/1 var(--font-hud);
+  color: var(--color-ink-2);
+}
+/* Ten chunky segments, like a health bar rather than a loading bar. */
+.xp {
+  position: relative;
+  display: block;
+  width: 180px;
+  height: 11px;
+  background: var(--color-slab);
+}
+.xp i {
+  display: block;
+  height: 100%;
+  background: #58b0ff;
+  transition: width 500ms var(--ease-out-soft) 300ms;
+}
+.xp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 16px, var(--color-void) 16px 18px);
+}
+.money {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  color: var(--color-coin);
+  font: 400 22px/1 var(--font-hud);
+}
+.tokens {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-ai);
+  font-size: 15px;
+}
+.tokenbar {
+  width: 54px;
+  height: 11px;
+  background: var(--color-slab);
+}
+.tokenbar i {
+  display: block;
+  height: 100%;
+  background: var(--color-ai);
+}
+.lost {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-warn);
+  font-size: 13px;
+}
+.nav {
+  display: flex;
+  gap: 2px;
+}
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 40px;
+  padding: 0 0.7rem;
+  border-radius: 4px;
+  color: var(--color-ink-3);
+  font: 400 13px/1 var(--font-hud);
+}
+.item:hover {
+  background: var(--color-bay);
+  color: var(--color-ink);
+}
+.item[aria-current] {
+  background: var(--color-deck);
+  color: var(--color-ink);
+  box-shadow: inset 0 -3px 0 var(--color-key);
+}
+.item em {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 9px;
+  height: 9px;
+  padding: 0 2px;
+  background: var(--color-warn);
+  color: var(--color-key-ink);
+  font: 400 11px/11px var(--font-hud);
+  text-align: center;
+}
+.item em:not(:empty) {
+  height: 13px;
+}
+.item[data-nav='settings'] span {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .nav .item span { display: none; }
+  .xp { width: 126px; }
+}
+@media (max-width: 760px) {
+  .bar { height: 50px; gap: 0.8rem; padding: 0 0.7rem; }
+  .bar .nav { display: none; }
+  .badge { min-width: 32px; height: 32px; font-size: 16px; }
+  .xp { width: 72px; }
+  .career b,
+  .tokenbar { display: none; }
+  .money { font-size: 18px; }
+  .lost { position: absolute; top: 54px; left: 0.7rem; z-index: 40; padding: 0.3rem 0.5rem; background: var(--color-void); }
+}
+
+.combo {
+  position: absolute;
+  top: 0.8rem;
+  right: 1.1rem;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem 0.65rem;
+  background: var(--color-void);
+  border: 1px solid var(--color-seam);
+  border-radius: 4px;
+  color: var(--color-warn);
+  pointer-events: none;
+}
+.combo b {
+  font: 400 26px/1 var(--font-hud);
+}
+.combo span {
+  font: 400 11px/1.25 var(--font-hud);
+  color: var(--color-ink-2);
+}
+.combo i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--color-warn);
+  transform-origin: left;
+  transition: transform 200ms linear;
+}

@@ -1,0 +1,205 @@
+/* A line of machines, each with a hopper on top. Gears are the workers; the heap above shows who is too slow. */
+@property --pace {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+.root {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 380px;
+  padding: 0 8px 9px;
+  user-select: none;
+}
+
+/* ── The number that matters ──────────────────────────────────────────────── */
+.readout {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 54px;
+  margin-bottom: -8px;
+  padding: 0 14px 5px;
+  border-radius: 8px;
+  background: #0b1020;
+  box-shadow: inset 0 0 0 4px #4a5a8e, inset 0 -8px 0 #2c3761, inset 0 7px 0 rgb(255 255 255 / 0.12);
+}
+.readout b {
+  --pace: 0;
+  color: var(--color-err);
+  font: 400 34px/1 var(--font-hud);
+  letter-spacing: -1px;
+  white-space: nowrap;
+  counter-reset: pace var(--pace);
+  transition: --pace 420ms var(--ease-out-soft), color 200ms;
+}
+.readout b::before { content: counter(pace); }
+.readout b small { font-size: 18px; }
+.readout[data-ok] b { color: var(--color-fix); }
+.gauge {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: #232f56;
+}
+.gauge i {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--color-err);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35);
+  transform-origin: 0 0;
+  transition: transform 420ms var(--ease-out-soft), background-color 200ms;
+}
+.readout[data-ok] .gauge i { background: var(--color-fix); }
+.gauge span {
+  position: absolute;
+  top: -14px;
+  bottom: -2px;
+  padding-right: 6px;
+  border-right: 4px solid var(--tint);
+  transform: translateX(-100%);
+  color: var(--tint);
+  font: 400 12px/1 var(--font-hud);
+  white-space: nowrap;
+}
+.readout strong {
+  position: absolute;
+  right: 12%;
+  top: -7px;
+  padding: 11px 14px 15px;
+  border-radius: 6px;
+  background: var(--color-fix);
+  color: #06210f;
+  font: 400 21px/1 var(--font-hud);
+  white-space: nowrap;
+  box-shadow: inset 0 -5px 0 #23834f, 0 3px 0 #05070d;
+  rotate: -3deg;
+  animation: arrive 200ms var(--ease-snap) 380ms both;
+}
+@keyframes arrive {
+  from { scale: 2; opacity: 0; }
+}
+
+/* ── The line ─────────────────────────────────────────────────────────────── */
+.line { position: relative; }
+.line > svg, .line > canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hopper { fill: #0b1020; }
+.wall { fill: none; stroke: #55659b; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.tube { fill: #0d1428; }
+.pipe { fill: none; stroke: #3d4a78; stroke-width: 3; stroke-linecap: round; }
+.root[data-solved] .wall { stroke: #37a56e; }
+.root[data-solved] .pipe { stroke: #24704b; }
+.body {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  grid-template: 'name' 15px 'seats' 1fr 'can' 19px / 100%;
+  justify-items: center;
+  align-items: center;
+  padding: 4px 4px 9px;
+  border-radius: 7px;
+  background: #4a5a8e;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.28), inset 0 -7px 0 #2c3761;
+  transition: background-color 240ms;
+}
+.name { grid-area: name; color: #e4eaf9; font: 400 12px/1 var(--font-hud); }
+.seats {
+  grid-area: seats;
+  display: grid;
+  grid-template-columns: repeat(var(--across), var(--gear));
+  place-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: #1a2342;
+  box-shadow: inset 0 3px 0 #10172e;
+  cursor: grab;
+  touch-action: none;
+}
+.seats > i { display: grid; place-items: center; width: var(--gear); height: var(--gear); }
+.seats > i:empty::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #35426f; }
+.can {
+  grid-area: can;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #1d6b45;
+  color: #c4ffdb;
+  font: 400 12px/1 var(--font-hud);
+}
+.root[data-wide] .body { grid-template: 'name can' 22px 'seats seats' 1fr / auto auto; padding: 4px 5px 10px; }
+.root[data-wide] .name { justify-self: start; margin-left: 4px; font-size: 15px; }
+.root[data-wide] .can { justify-self: end; font-size: 14px; }
+.body[data-slow] .can { background: #a3352c; color: #fff; }
+.body[data-jammed] { background: #96503f; box-shadow: inset 0 2px 0 rgb(255 210 180 / 0.3), inset 0 -7px 0 #54262a; animation: labour 160ms steps(2) infinite; }
+.body[data-jammed] .seats { background: #3a1c24; box-shadow: inset 0 3px 0 #26131f; }
+.body[data-jammed] .seats > i:empty::after { background: #6b3034; }
+@keyframes labour {
+  50% { transform: translate(1px, 1px); }
+}
+.body[data-near] { outline: 3px solid var(--tint); }
+.body[data-near='full'] { outline-color: var(--color-err); }
+.root[data-solved] .body { background: #37a56e; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.35), inset 0 -7px 0 #1f6b47; }
+.root[data-solved] .seats { background: #123626; box-shadow: inset 0 3px 0 #0c261b; }
+
+/* ── Workers ──────────────────────────────────────────────────────────────── */
+.gear { position: relative; display: block; flex: none; width: var(--gear); height: var(--gear); }
+.gear svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: turn var(--spin, 900s) linear infinite; }
+.gear[data-back] svg { animation-direction: reverse; }
+.gear .side { translate: 0 3px; fill: #8f6414; }
+.face { fill: #ffd35e; }
+.side circle { fill: none; }
+.face circle { fill: #5a3f0c; }
+/* Nothing to do here. */
+.gear[data-idle] svg { animation-play-state: paused; }
+.gear[data-idle] .face { fill: #b3a273; }
+.gear[data-idle] .side { fill: #665a3c; }
+@keyframes turn {
+  to { rotate: 360deg; }
+}
+@media (hover: hover) {
+  .seats:hover .face { filter: brightness(1.12); }
+}
+.keys { display: flex; }
+.keys > div { display: flex; justify-content: center; gap: 5px; }
+.keys button { flex: 1; min-width: 0; max-width: 72px; min-height: 42px; padding: 0 0 var(--depth); }
+.bench {
+  --gear: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  height: 42px;
+  border-radius: 8px;
+  background: #0d1325;
+  box-shadow: inset 0 4px 0 #080c18;
+  color: var(--color-ink-3);
+  font: 400 13px/1 var(--font-hud);
+  touch-action: none;
+}
+.bench[data-near] { outline: 3px solid var(--tint); }
+.bench:not([data-bench='0']) { cursor: grab; }
+.carried {
+  --gear: 48px;
+  --spin: 2.4s;
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  z-index: 20;
+  visibility: hidden;
+  pointer-events: none;
+}
+.carried[data-held] { visibility: visible; }
+.carried .gear .side { translate: 0 9px; fill: rgb(3 5 12 / 0.5); }

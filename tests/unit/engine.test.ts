@@ -1,0 +1,320 @@
+import { describe, expect, it } from 'vitest';
+import { BUG_TYPES } from '@/game/config/bugs';
+import { CONTRACTS, CONTRACT_KEYS } from '@/game/config/contracts';
+import { ECONOMY } from '@/game/config/economy';
+import { EFFECTS, EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
+import { composeFile, planProject, specFor } from '@/game/engine/project';
+import { toSnapshot } from '@/game/engine/snapshot';
+import { contractHealth, weekKey } from '@/game/engine/world';
+import { puzzleFor } from '@/game/puzzles';
+import { createRng, hashSeed } from '@/game/rng';
+import { GameError } from '@/game/types';
+import { Table } from './helpers';
+
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    return e instanceof GameError ? e.code : String(e);
+  }
+  return 'accepted';
+};
+
+describe('first contract', () => {
+  it('goes from corrupted to paid', () => {
+    const t = new Table();
+    const first = t.active[0]!;
+    expect(first.bugs.map((b) => b.type)).toEqual(['corruption', 'syntax']);
+    const events = t.finish(first.id);
+    const delivered = events.find((e) => e.type === 'delivered');
+    expect(delivered).toMatchObject({ by: 'player', parBeaten: true });
+    expect(t.world.player.money).toBeGreaterThanOrEqual(EQUIPMENT.scrubber.tiers[1]!.cost);
+    expect(t.world.player.level).toBeGreaterThanOrEqual(2);
+    expect(t.active).toHaveLength(0);
+  });
+  it('raises health with every repair and ends at 100%', () => {
+    const t = new Table();
+    const { id } = t.active[0]!;
+    const seen = [contractHealth(t.contract(id))];
+    for (const bug of t.contract(id).bugs) {
+      t.fix(t.contract(id), bug);
+      seen.push(contractHealth(t.contract(id)));
+    }
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.at(-1)).toBeCloseTo(1);
+  });
+});
+
+describe('cheating and repeated requests', () => {
+  it('refuses wrong answers, instant answers and unopened bugs', () => {
+    const t = new Table();
+    const c = t.active[0]!;
+    const bug = c.bugs[1]!;
+    const solution = puzzleFor(bug.type).solve(specFor(c, bug));
+    const repair = (s: unknown) => () => t.do({ type: 'repair', contractId: c.id, bugId: bug.id, solution: s });
+    expect(code(repair(solution))).toBe('stale');
+    t.do({ type: 'claim', contractId: c.id, bugId: bug.id });
+    expect(code(repair(solution))).toBe('too_fast');
+    t.wait(5000);
+    for (const bad of [['x'], [], null, { cleared: 1 }, 'x'.repeat(5000)]) expect(code(repair(bad))).toBe('invalid');
+    expect(t.world.player.money).toBe(0);
+    expect(code(repair(solution))).toBe('accepted');
+  });
+  it('pays once for a repair, a delivery and a purchase', () => {
+    const t = new Table();
+    const c = t.active[0]!;
+    t.fix(c, c.bugs[0]!);
+    const paid = t.world.player.money;
+    t.do({ type: 'repair', contractId: c.id, bugId: c.bugs[0]!.id, solution: { cleared: 1 } });
+    expect(t.world.player.money).toBe(paid);
+    t.finish(c.id);
+    const afterDelivery = t.world.player.money;
+    t.do({ type: 'deliver', contractId: c.id });
+    expect(t.world.player.money).toBe(afterDelivery);
+    t.do({ type: 'buy_equipment', key: 'scrubber', tier: 1 });
+    t.do({ type: 'buy_equipment', key: 'scrubber', tier: 1 });
+    expect(t.world.player.money).toBe(afterDelivery - EQUIPMENT.scrubber.tiers[1]!.cost);
+  });
+  it('refuses unaffordable, locked, skipped and unfinished things', () => {
+    const t = new Table();
+    const c = t.active[0]!;
+    expect(code(() => t.do({ type: 'deliver', contractId: c.id }))).toBe('not_allowed');
+    expect(code(() => t.do({ type: 'buy_equipment', key: 'scrubber', tier: 1 }))).toBe('locked');
+    expect(code(() => t.do({ type: 'hire', agentType: 'intern', agentId: t.uuid() }))).toBe('locked');
+    t.promote(4, 10);
+    expect(code(() => t.do({ type: 'hire', agentType: 'intern', agentId: t.uuid() }))).toBe('cannot_afford');
+    expect(code(() => t.do({ type: 'buy_equipment', key: 'scrubber', tier: 3 }))).toBe('invalid');
+    expect(code(() => t.do({ type: 'buy_cosmetic', key: 'decor_cat' }))).toBe('locked');
+    expect(t.world.player.money).toBe(10);
+  });
+  it('earns nothing when the clock runs backwards', () => {
+    const t = new Table().promote(4);
+    t.do({ type: 'hire', agentType: 'intern', agentId: t.uuid() });
+    t.wait(60_000).do({ type: 'sync' });
+    const before = structuredClone(t.world.player);
+    t.wait(-3_600_000).do({ type: 'sync' });
+    expect(t.world.player.money).toBe(before.money);
+    expect(t.world.player.settledAt).toBe(before.settledAt);
+  });
+  it('keeps secrets out of the snapshot', () => {
+    const t = new Table(3).promote(40);
+    t.world.equipment.monitor = 3;
+    for (let i = 0; i < 4; i++) t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });
+    expect(t.world.contracts.some((c) => c.bugs.some((b) => b.status === 'hidden'))).toBe(true);
+    const snap = toSnapshot(t.world, t.now);
+    expect(snap.contracts.every((c) => c.bugs.every((b) => b.status !== 'hidden'))).toBe(true);
+    expect(snap.player.seed).toBe(0);
+    expect(snap.jobs.every((j) => j.seed === 0 && !j.flawed)).toBe(true);
+    expect('ended' in snap).toBe(false);
+  });
+});
+
+describe('contracts', () => {
+  it('every generated project is complete, playable and stable', () => {
+    for (const key of CONTRACT_KEYS) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const level = CONTRACTS[key].level + (seed % 9);
+        const input = { key, seed: hashSeed(key, seed), level, modifier: null, kind: 'standard' as const };
+        const plan = planProject(input);
+        expect(planProject(input)).toEqual(plan);
+        expect(plan.bugs.length).toBeGreaterThanOrEqual(CONTRACTS[key].bugs[0]);
+        expect(plan.bugs.some((b) => !b.hidden)).toBe(true);
+        for (const file of plan.files) {
+          const inFile = plan.bugs.filter((b) => b.fileIndex === file.index);
+          expect(inFile.length).toBeGreaterThan(0);
+          expect(inFile.length).toBeLessThanOrEqual(5);
+        }
+      }
+    }
+  });
+  it('code fits a phone', () => {
+    let longest = '';
+    for (const key of CONTRACT_KEYS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const plan = planProject({ key, seed, level: 100, modifier: null, kind: 'standard' });
+        const bugs = plan.bugs.map(({ hidden: _h, ...b }) => ({ ...b, id: '', status: 'open' as const, claimedAt: null, attempts: 0, regression: false, fixedBy: null, fixedAt: null }));
+        for (const file of plan.files)
+          for (const s of composeFile({ key, kind: 'standard' }, file, bugs))
+            for (const line of s.kind === 'clean' ? s.lines : [...s.code.before, ...s.code.after]) if (line.length > longest.length) longest = line;
+      }
+    }
+    expect(longest.length, longest).toBeLessThanOrEqual(62);
+  });
+  it('hides some bugs until the tests are run', () => {
+    const t = new Table(5).promote(30);
+    const offer = t.world.contracts.find((c) => c.status === 'offered' && c.hiddenCount > 0)!;
+    t.do({ type: 'accept', contractId: offer.id });
+    const { id } = offer;
+    expect(t.do({ type: 'run_tests', contractId: id })).toContainEqual({ type: 'tests', contractId: id, green: false, by: 'player' });
+    expect(t.contract(id).bugs.some((b) => b.status === 'hidden')).toBe(true); // known bugs come first
+    for (const b of t.contract(id).bugs.filter((b) => b.status === 'open')) t.fix(t.contract(id), b);
+    expect(t.do({ type: 'run_tests', contractId: id }).some((e) => e.type === 'revealed')).toBe(true);
+    t.finish(id);
+    expect(t.world.player.stats.contracts).toBe(1);
+  });
+});
+
+describe('puzzles', () => {
+  const equipment = Object.fromEntries(EQUIPMENT_KEYS.map((k) => [k, 0])) as Record<(typeof EQUIPMENT_KEYS)[number], number>;
+  it.each(BUG_TYPES)('%s: every seed is solvable, stable and rejects nonsense', (type) => {
+    const puzzle = puzzleFor(type);
+    for (let difficulty = 1; difficulty <= 5; difficulty++) {
+      for (let seed = 0; seed < 120; seed++) {
+        const { words } = CONTRACTS[CONTRACT_KEYS[seed % CONTRACT_KEYS.length]!];
+        const spec = puzzle.generate(createRng(hashSeed(type, difficulty, seed)), difficulty, words);
+        expect(puzzle.generate(createRng(hashSeed(type, difficulty, seed)), difficulty, words)).toEqual(spec);
+        const answer = puzzle.solution.safeParse(JSON.parse(JSON.stringify(puzzle.solve(spec))));
+        expect(answer.success, `${type} d${difficulty} s${seed}: solution shape`).toBe(true);
+        if (answer.success) expect(puzzle.validate(spec, answer.data), `${type} d${difficulty} s${seed}`).toBe(true);
+        const block = puzzle.code(spec, words);
+        expect(block.before.length).toBeGreaterThan(0);
+        expect(block.after.length).toBeGreaterThan(0);
+        expect(puzzle.minMs(spec, equipment)).toBeLessThan(8000);
+      }
+    }
+    for (const junk of [null, undefined, 42, 'x', [], {}, { ok: false }, [[[]]]]) {
+      const parsed = puzzle.solution.safeParse(junk);
+      const spec = puzzle.generate(createRng(9), 3, CONTRACTS.todo.words);
+      expect(parsed.success && puzzle.validate(spec, parsed.data), `${type} accepted ${JSON.stringify(junk)}`).toBe(false);
+    }
+  });
+});
+
+describe('agents', () => {
+  const team = (level = 60) => {
+    const t = new Table(11).promote(level);
+    t.world.player.officeTier = 4;
+    t.world.equipment.monitor = 2;
+    t.world.equipment.server = 5;
+    t.world.player.tokens = EFFECTS.tokenCap[5]!;
+    for (let i = 0; i < 2; i++) t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });
+    return t;
+  };
+  const hire = (t: Table, agentType: Parameters<typeof t.do>[0] extends infer C ? (C extends { type: 'hire'; agentType: infer A } ? A : never) : never) => {
+    const agentId = t.uuid();
+    t.do({ type: 'hire', agentType, agentId });
+    return agentId;
+  };
+
+  it('start at once, spend tokens and finish work over time', () => {
+    const t = team();
+    const id = hire(t, 'senior');
+    const jobs = t.world.jobs.filter((j) => j.agentId === id);
+    expect(jobs.length).toBe(2); // seniors multitask
+    expect(t.world.player.tokens).toBeLessThan(EFFECTS.tokenCap[5]!);
+    let fixed = 0;
+    for (let i = 0; i < 40; i++) fixed += t.wait(30_000).do({ type: 'sync' }).filter((e) => e.type === 'repaired' && e.by === id).length;
+    expect(fixed).toBeGreaterThan(5);
+    expect(t.world.agents[0]!.fixed).toBeGreaterThanOrEqual(fixed);
+  });
+  it('never work on a bug the player is holding, and step aside when the player takes over', () => {
+    const t = team();
+    hire(t, 'senior');
+    const job = t.world.jobs[0]!;
+    t.do({ type: 'claim', contractId: job.contractId, bugId: job.bugId! });
+    expect(t.world.jobs.some((j) => j.bugId === job.bugId)).toBe(false);
+    t.wait(20_000).do({ type: 'sync' });
+    expect(t.world.jobs.some((j) => j.bugId === job.bugId)).toBe(false);
+    const bug = t.contract(job.contractId).bugs.find((b) => b.id === job.bugId)!;
+    const events = t.fix(t.contract(job.contractId), bug);
+    expect(events.filter((e) => e.type === 'repaired' && e.bugId === bug.id)).toHaveLength(1);
+  });
+  it('can be sent to one bug, called off with a refund, and paused', () => {
+    const t = team();
+    const id = hire(t, 'senior');
+    t.do({ type: 'pause_agent', agentId: id, paused: true });
+    expect(t.world.jobs).toHaveLength(0);
+    const contract = t.active.find((c) => c.kind !== 'tutorial')!;
+    const bug = contract.bugs.filter((b) => b.status === 'open').at(-1)!;
+    t.do({ type: 'assign_bug', agentId: id, contractId: contract.id, bugId: bug.id });
+    const job = t.world.jobs.find((j) => j.bugId === bug.id)!;
+    const spent = t.world.player.tokens;
+    t.do({ type: 'pause_agent', agentId: id, paused: true });
+    expect(t.world.player.tokens).toBeGreaterThan(spent);
+    expect(t.world.jobs.some((j) => j.id === job.id)).toBe(false);
+  });
+  it('stop when tokens run out and resume when they return', () => {
+    const t = team();
+    t.world.player.tokens = 0;
+    t.world.equipment.server = 0;
+    hire(t, 'senior');
+    expect(t.world.jobs).toHaveLength(0);
+    let started = false;
+    for (let i = 0; i < 60 && !started; i++) started = (t.wait(20_000).do({ type: 'sync' }), t.world.jobs.length > 0);
+    expect(started).toBe(true);
+    expect(t.world.player.tokens).toBeGreaterThanOrEqual(0);
+  });
+  it('can leave, once, for less than they cost and without leaving work behind', () => {
+    const t = team();
+    const before = t.world.player.money;
+    const id = hire(t, 'senior');
+    t.do({ type: 'upgrade_agent', agentId: id, stat: 'speed', tier: 1 });
+    const spent = before - t.world.player.money;
+    const earned = t.world.player.stats.moneyEarned;
+    t.do({ type: 'dismiss_agent', agentId: id });
+    const back = t.world.player.money - (before - spent);
+    expect(back).toBeGreaterThan(spent * 0.4);
+    expect(back).toBeLessThanOrEqual(spent * 0.5);
+    expect(t.world.player.stats.moneyEarned).toBe(earned);
+    expect(t.world.jobs).toHaveLength(0);
+    t.do({ type: 'dismiss_agent', agentId: id });
+    expect(t.world.player.money).toBe(before - spent + back);
+  });
+  it('a testing agent takes new contracts only with an open inbox', () => {
+    const delivered = (pipeline: number) => {
+      const t = team();
+      t.world.equipment.night_ops = 4;
+      t.world.equipment.pipeline = pipeline;
+      for (const type of ['senior', 'senior', 'tester'] as const) hire(t, type);
+      t.wait(12 * 3_600_000).do({ type: 'sync' });
+      return t.world.player.stats.contracts;
+    };
+    expect(delivered(0)).toBe(0);
+    expect(delivered(2)).toBeGreaterThan(delivered(1));
+  });
+  it('an orchestrator runs the company alone', () => {
+    const t = team();
+    t.world.equipment.night_ops = 4;
+    for (const type of ['senior', 'senior', 'tester', 'orchestrator'] as const) hire(t, type);
+    const [away] = t.wait(8 * 3_600_000).do({ type: 'sync' }).filter((e) => e.type === 'away');
+    expect(away?.type === 'away' && away.report.contracts).toBeGreaterThan(1);
+    expect(t.world.player.stats.contracts).toBeGreaterThan(1);
+  });
+  it('away time is limited, slowed and only paid once', () => {
+    const earned = (hours: number) => {
+      const t = team();
+      for (const type of ['senior', 'tester', 'orchestrator'] as const) hire(t, type);
+      const before = t.world.player.money;
+      t.wait(hours * 3_600_000).do({ type: 'sync' });
+      const once = t.world.player.money - before;
+      t.do({ type: 'sync' });
+      expect(t.world.player.money - before).toBe(once);
+      return once;
+    };
+    expect(earned(2)).toBeGreaterThan(0);
+    expect(earned(200)).toBe(earned(2)); // default night shift covers two hours
+  });
+  it('trouble is bounded: every contract still gets finished', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const t = new Table(seed).promote(30);
+      t.world.player.officeTier = 3;
+      t.world.equipment.server = 4;
+      t.world.player.tokens = 3000;
+      for (const type of ['intern', 'intern', 'debugger'] as const) hire(t, type);
+      t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });
+      const { id } = t.active.find((c) => c.kind !== 'tutorial')!;
+      for (let i = 0; i < 30; i++) {
+        t.wait(60_000).do({ type: 'sync' });
+        for (const job of t.world.jobs.filter((j) => j.status === 'review')) t.do({ type: 'review', jobId: job.id, approve: true });
+      }
+      expect(t.contract(id).bugs.filter((b) => b.regression).length).toBeLessThanOrEqual(ECONOMY.maxRegressionsPerContract);
+      t.finish(id, 20_000);
+    }
+  });
+});
+
+it('weeks follow ISO rules', () => {
+  expect(weekKey(Date.UTC(2026, 11, 25))).toBe('2026-W52');
+  expect(weekKey(Date.UTC(2027, 0, 1))).toBe('2026-W53');
+  expect(weekKey(Date.UTC(2027, 0, 4))).toBe('2027-W01');
+});

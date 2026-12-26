@@ -1,0 +1,240 @@
+/* Wagons on rails. Time runs from left to right and ends at a wall. */
+.stage {
+  --gap: 8px;
+  --slot: calc(100cqw / var(--slots));
+  --row: calc(var(--lane) + var(--gap));
+  --stripes: repeating-linear-gradient(-45deg, #ff5a4d 0 5px, #6d1626 5px 7px, transparent 7px 13px);
+  container: stage / inline-size;
+  position: relative;
+  padding: 14px 16px 20px;
+  background: var(--color-bay);
+  border-radius: 0 0 7px 7px;
+  user-select: none;
+  /* The playhead is as wide as the track it crosses. */
+  overflow-x: clip;
+}
+.ruler,
+.frame {
+  max-width: calc(var(--slots) * 78px);
+  margin-inline: auto;
+}
+.ruler {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  font: 400 12px/1 var(--font-hud);
+  color: var(--color-ink-3);
+}
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-warn);
+}
+.frame {
+  display: grid;
+  grid-template-columns: 1fr 16px;
+  gap: 5px;
+}
+.yard {
+  container: yard / inline-size;
+  position: relative;
+  display: grid;
+  gap: var(--gap);
+}
+
+/* ── The rails: one sleeper per slot ──────────────────────────────────────── */
+.track {
+  height: var(--lane);
+  border-radius: 6px;
+  background:
+    linear-gradient(#3a4770 0 0) 0 28% / 100% 3px no-repeat,
+    linear-gradient(#3a4770 0 0) 0 74% / 100% 3px no-repeat,
+    linear-gradient(90deg, transparent calc(50% - 5px), #1c2645 calc(50% - 5px) calc(50% + 5px), transparent calc(50% + 5px)) 0 50% / calc(100% / var(--slots)) 74% repeat-x,
+    #0c1223;
+  box-shadow: inset 0 3px 0 #070a14;
+}
+.wall {
+  position: relative;
+  border-radius: 4px;
+  background: repeating-linear-gradient(-45deg, var(--color-warn) 0 8px, #2a2231 8px 16px);
+  box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.4), 0 2px 0 #05070d;
+}
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(-45deg, var(--color-fix) 0 8px, #17402f 8px 16px);
+  box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.4);
+  opacity: 0;
+}
+
+/* ── Wagons ───────────────────────────────────────────────────────────────── */
+.task {
+  display: contents;
+}
+.wagon {
+  --dark: color-mix(in oklab, var(--hue), #0b1130 50%);
+  --cap: var(--hue);
+  --edge: var(--dark);
+  --legend: #10172e;
+  --depth: 8px;
+  position: absolute;
+  left: 0;
+  top: calc(var(--l) * var(--row) + 6px);
+  z-index: 2;
+  width: calc(var(--length) * var(--slot) - 4px);
+  height: calc(var(--lane) - 12px);
+  min-height: 0;
+  margin-left: 2px;
+  padding: 0 16px var(--depth);
+  /* Grips at both ends. */
+  background:
+    linear-gradient(var(--dark) 0 0) 8px 40% / 2px 40% no-repeat,
+    linear-gradient(var(--dark) 0 0) 13px 40% / 2px 40% no-repeat,
+    linear-gradient(var(--dark) 0 0) calc(100% - 8px) 40% / 2px 40% no-repeat,
+    linear-gradient(var(--dark) 0 0) calc(100% - 13px) 40% / 2px 40% no-repeat,
+    var(--cap);
+  translate: calc(var(--at) * var(--slot)) 0;
+  touch-action: pan-y;
+  cursor: grab;
+  transition: translate 190ms var(--ease-snap), transform 90ms ease-out, filter 140ms;
+}
+.wagon:active:not(:disabled) {
+  --depth: 8px;
+}
+.yard[data-dragging] .wagon {
+  transition: transform 90ms ease-out, filter 140ms;
+}
+.task[data-held] .wagon {
+  transform: translateY(-4px) skewX(var(--lean, 0deg));
+  filter: brightness(1.08) drop-shadow(0 9px 4px rgb(3 5 10 / 0.6));
+  cursor: grabbing;
+}
+.task[data-idle] .wagon {
+  filter: brightness(0.5) saturate(0.7);
+}
+/* A label that stays readable while the wagon burns. If the name does not fit, it wraps out of sight. */
+.face {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  overflow: hidden;
+}
+.icon,
+.name {
+  height: 32px;
+  border-radius: 4px;
+  background: var(--cap);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+}
+.name {
+  margin-left: -4px;
+  padding-inline: 8px;
+  font: 700 14px/32px var(--font-code);
+}
+
+/* ── What a held task has to stay clear of ────────────────────────────────── */
+.beam {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  z-index: 1;
+  width: calc(var(--length) * var(--slot));
+  translate: calc(var(--at) * var(--slot)) 0;
+  background: var(--hue);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.task[data-busy] .beam {
+  opacity: 0.2;
+}
+
+/* ── Clashes ──────────────────────────────────────────────────────────────── */
+.band,
+.burn {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--stripes);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms;
+}
+.band[data-hot],
+.burn[data-hot] {
+  opacity: 1;
+  transition: none;
+}
+.band {
+  z-index: 1;
+  top: calc(var(--l) * var(--row) + var(--lane) / 2);
+  height: calc((var(--m) - var(--l)) * var(--row));
+  background: var(--stripes), rgb(150 26 40 / 0.55);
+}
+.burn {
+  inset-block: 0;
+  border-radius: inherit;
+}
+.task[data-clash] .wagon {
+  --edge: #7b1f30;
+}
+.task[data-clash]:not([data-held]) .wagon {
+  animation: rattle 260ms steps(1) infinite;
+}
+@keyframes rattle {
+  25% { transform: translate(1px, -1px); }
+  50% { transform: translate(-1px, 0); }
+  75% { transform: translate(0, 1px); }
+}
+
+/* ── The program itself, trying to get to the deadline ────────────────────── */
+.head {
+  position: absolute;
+  inset: -7px 0 -6px;
+  z-index: 5;
+  border-left: 3px solid #d5e9ff;
+  opacity: 0;
+  pointer-events: none;
+}
+.head::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -9px;
+  width: 15px;
+  height: 9px;
+  background: #d5e9ff;
+  clip-path: polygon(0 0, 100% 0, 100% 34%, 60% 100%, 40% 100%, 0 34%);
+}
+
+/* ── It works: every task lights up when its turn comes ───────────────────── */
+.stage[data-solved] .wagon {
+  --edge: #23834f;
+  animation: turn calc(var(--length) / var(--slots) * var(--sweep) + 160ms) ease-out calc(var(--leave) + var(--at) / var(--slots) * var(--sweep)) backwards;
+  cursor: default;
+}
+@keyframes turn {
+  0% { --edge: var(--dark); filter: brightness(1); transform: none; }
+  14% { --edge: #23834f; filter: brightness(1.28); transform: translateY(-6px); }
+}
+.stage[data-solved] .wall::after {
+  opacity: 1;
+  transition: opacity 90ms linear calc(var(--leave) + var(--sweep));
+}
+
+@container stage (max-width: 560px) {
+  .frame { grid-template-columns: 1fr 12px; gap: 4px; margin-inline: -6px; }
+  .ruler { margin-inline: -6px; font-size: 11px; }
+  .wagon { padding-inline: 4px; background: var(--cap); }
+  .icon { width: 30px; }
+  .name { padding-inline: 5px; font-size: 12px; }
+}

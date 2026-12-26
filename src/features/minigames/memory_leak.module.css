@@ -1,0 +1,109 @@
+/* A small plant: steel tanks of memory, fat pipes, and joints that should not be leaking. */
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) 168px;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 2px 14px 12px;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.root[data-narrow] {
+  grid-template-columns: minmax(0, 400px);
+  gap: 2px;
+  padding: 0 10px 8px;
+}
+.plant { position: relative; width: 100%; max-width: calc(var(--w) * 1.12); }
+.plant svg, .plant canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plant svg { overflow: visible; }
+.plant canvas { pointer-events: none; }
+
+/* ── Tanks ────────────────────────────────────────────────────────────────── */
+.under { fill: #1f2845; }
+.body { fill: #435283; transition: fill 420ms; }
+.shine { stroke: rgb(255 255 255 / 0.3); stroke-width: 3; stroke-linecap: round; }
+.tank text { fill: #dbe3f7; font: 400 12px/1 var(--font-hud); text-anchor: middle; }
+.root:not([data-narrow]) .tank text { font-size: 14px; }
+.glass { fill: #0b1020; stroke: #26304f; stroke-width: 4; }
+.root[data-done] .body { fill: #2f8a5e; }
+.root[data-done] .under { fill: #184a33; }
+.root[data-done] .glass { stroke: #1b573b; }
+.tub { fill: #4d5c8e; }
+
+/* ── Joints ───────────────────────────────────────────────────────────────── */
+.joint {
+  --heat: 0;
+  --glow: #602628;
+  outline: none;
+  touch-action: none;
+}
+.joint[data-state='leaking'] { cursor: pointer; }
+.hit { fill: transparent; }
+.side { fill: #333f66; }
+.plate { fill: #7f8fbf; transition: fill 160ms; }
+.bolt { fill: #2f3a5e; }
+.seam { stroke: #1b2340; stroke-width: 4; }
+.crack { fill: none; stroke: #1a0c10; stroke-width: 3.5; stroke-linejoin: bevel; opacity: 0; }
+.joint[data-state='leaking'] .plate { fill: #b5563f; }
+.joint[data-state='leaking'] .side { fill: #54222a; }
+.joint[data-state='leaking'] .bolt { fill: #54222a; }
+.joint[data-state='leaking'] .crack { opacity: 1; }
+.joint[data-state='leaking'] .shaking { animation: rattle 180ms steps(2) infinite; }
+.joint[data-held] .shaking { animation-duration: 110ms; }
+@keyframes rattle {
+  0% { transform: translate(-0.8px, 0.6px); }
+  50% { transform: translate(0.8px, -0.6px); }
+  100% { transform: translate(-0.8px, 0.6px); }
+}
+@media (hover: hover) {
+  .joint[data-state='leaking']:hover .plate { fill: #cf6a4d; }
+}
+.hot { fill: var(--glow); opacity: calc(var(--heat) * 2.2); }
+.joint[data-state='sealed'] .plate { fill: #6fd3a2; }
+.joint[data-state='sealed'] .side { fill: #2b7550; }
+.joint[data-state='sealed'] .bolt { fill: #2b7550; }
+.bead { opacity: 0; fill: #b9ffd6; stroke: #2b7550; stroke-width: 2; }
+.joint[data-state='sealed'] .bead { opacity: 1; animation: dimes 200ms var(--ease-snap); }
+@keyframes dimes {
+  from { transform: scale(1.35); }
+}
+.ring { fill: none; stroke: #0b1020; stroke-width: 9; opacity: 0; transition: opacity 160ms; }
+.joint[data-state='leaking'][data-held] .ring,
+.joint[data-state='leaking']:not([style*='--heat: 0.000']) .ring { opacity: 1; }
+.joint[data-state='leaking']:not([style]) .ring { opacity: 0; }
+.fill { stroke: var(--glow); stroke-width: 6; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--heat) * 100); }
+.band { stroke: #e8f6ff; stroke-width: 9; }
+.joint[data-ripe] .band { stroke: var(--color-fix); }
+.focus { fill: none; stroke: none; }
+.joint:focus-visible .focus { stroke: var(--color-flow); stroke-width: 2; }
+
+/* ── The torch ────────────────────────────────────────────────────────────── */
+.torch { pointer-events: none; }
+.torch > g { animation: reach 100ms ease-out; }
+@keyframes reach {
+  from { transform: translateX(26px); opacity: 0; }
+}
+.flame { fill: #58b0ff; transform-origin: 33px 0; animation: lick 170ms ease-in-out infinite alternate; }
+.core { fill: #e9f6ff; }
+@keyframes lick {
+  from { transform: scale(0.9, 0.85); }
+  to { transform: scale(1.08, 1.05); }
+}
+
+/* ── The gauge ────────────────────────────────────────────────────────────── */
+.gauge { display: grid; justify-items: center; gap: 6px; }
+.gauge > svg { width: 100%; fill: none; stroke-width: 11; }
+.bezel { fill: #435283; transition: fill 420ms; }
+.root[data-done] .bezel { fill: #2f8a5e; }
+.tick { stroke: #efe9da; stroke-width: 2.5; }
+.needle path { fill: #2a2723; stroke: #2a2723; stroke-width: 2; stroke-linejoin: round; }
+.gauge p { text-align: center; }
+.gauge b { display: block; color: var(--color-ink); font: 400 30px/1.05 var(--font-hud); white-space: nowrap; }
+.gauge[data-zone='high'] b { color: var(--color-err); }
+.gauge[data-zone='mid'] b { color: var(--color-warn); }
+.gauge[data-zone='low'] b { color: var(--color-fix); }
+.gauge small { color: var(--color-ink-3); font: 400 13px/1.3 var(--font-hud); }
+.root[data-narrow] .gauge { order: -1; grid-template-columns: 88px auto; justify-content: center; align-items: center; gap: 16px; }
+.root[data-narrow] .gauge p { text-align: left; }
+.root[data-narrow] .gauge b { font-size: 33px; }

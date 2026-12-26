@@ -1,0 +1,61 @@
+// Whole contracts, played with real pointer input. The page's own session is asked what is broken; the solvers act out the answer.
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { type BrowserContext, type Page, expect } from '@playwright/test';
+import { specFor } from '../../src/game/engine/project';
+import { puzzleFor } from '../../src/game/puzzles';
+import type { Snapshot } from '../../src/game/types';
+import { SOLVERS } from './solvers';
+
+/** Collects everything the browser complains about. Lost connections are expected where a test cuts the network. */
+export function complaints(page: Page): string[] {
+  const list: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && list.push(m.text()));
+  page.on('pageerror', (e) => list.push(e.stack ?? e.message));
+  return list;
+}
+
+/** Signs a context in as somebody further into the game. See scripts/stage.ts. */
+export async function stage(context: BrowserContext, ...args: string[]): Promise<void> {
+  const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'scripts/stage.ts', ...args]);
+  await context.addCookies([{ name: 'ftb_session', value: stdout.trim(), url: process.env.BASE_URL! }]);
+}
+
+export async function snapshot(page: Page): Promise<Snapshot> {
+  const response = await page.request.post('/api/game', { data: { type: 'sync' } });
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { snapshot: Snapshot }).snapshot;
+}
+
+/** Repairs the open bug, or opens the next one. Returns the kind that was repaired. */
+async function step(page: Page): Promise<string | null> {
+  const open = page.locator('[data-bug][data-state="open"]').first();
+  if (!(await open.count())) return null;
+  const key = (await open.getAttribute('data-bug'))!;
+  const [seed, index] = key.split(':').map(Number);
+  const snap = await snapshot(page);
+  const contract = snap.contracts.find((c) => c.seed === seed);
+  const bug = contract?.bugs.find((b) => b.index === index);
+  if (!contract || !bug || bug.status !== 'open') return null;
+  const spec = specFor(contract, bug);
+  const root = page.locator(`[data-bug="${key}"]`);
+  // The bench folds open and scrolls into view; a hand waits for it to stand still.
+  for (let before = '', now = '-'; before !== now; await page.waitForTimeout(250)) [before, now] = [now, JSON.stringify(await root.boundingBox())];
+  await SOLVERS[bug.type](page, root, spec, puzzleFor(bug.type).solve(spec));
+  await expect(root).not.toHaveAttribute('data-state', 'open', { timeout: 12_000 });
+  return bug.type;
+}
+
+/** Plays the contract on screen from wherever it is to the receipt. Returns the kinds of bugs repaired by hand. */
+export async function playContract(page: Page): Promise<string[]> {
+  const fixed: string[] = [];
+  for (let i = 0; i < 90; i++) {
+    if (await page.locator('[data-target="next-contract"]').count()) return fixed;
+    const done = await step(page);
+    if (done) fixed.push(done);
+    const go = page.locator('[data-target="deliver"], [data-target="run-tests"], [data-target="next-bug"]').first();
+    if ((await go.count()) && (await go.isEnabled()) && !(await page.locator('[data-bug][data-state="open"]').count())) await go.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(350);
+  }
+  throw new Error(`The contract never finished. Repaired: ${fixed.join(', ')}`);
+}

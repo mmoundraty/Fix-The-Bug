@@ -1,0 +1,165 @@
+import { expect, test } from '@playwright/test';
+import { fillGaps, scrub } from './driver';
+import { complaints, playContract, snapshot, stage } from './play';
+
+test('a newcomer ships, upgrades, saves, and finds it all on another computer', async ({ page, browser }) => {
+  const errors = complaints(page);
+  await page.goto('/');
+  const started = Date.now();
+  await scrub(page);
+  expect(Date.now() - started).toBeLessThan(15_000);
+  await fillGaps(page);
+  await playContract(page);
+  await page.locator('[data-target="next-contract"]').click();
+  let snap = await snapshot(page);
+  expect(snap.player.stats.contracts).toBe(1);
+  expect(snap.player.money).toBeGreaterThan(46);
+
+  await page.locator('[data-nav="shop"]:visible').click();
+  await page.locator('[data-item="scrubber"] .keycap').first().click();
+  await expect.poll(async () => (await snapshot(page)).equipment.scrubber).toBe(1);
+
+  await page.reload();
+  snap = await snapshot(page);
+  expect(snap.player.stats.contracts).toBe(1);
+  expect(snap.equipment.scrubber).toBe(1);
+
+  const email = `player-${Date.now()}@example.com`;
+  await page.locator('[data-nav="settings"]:visible').click();
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Save my company' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.locator('[data-target="corruption"]').waitFor(); // a stranger starts from scratch
+
+  const elsewhere = await browser.newContext();
+  const other = await elsewhere.newPage();
+  await other.goto(process.env.BASE_URL!);
+  await other.getByRole('button', { name: 'Sign in' }).click();
+  await other.locator('input[name="email"]').fill(email);
+  await other.locator('input[name="password"]').fill('correct horse battery');
+  await other.locator('form').getByRole('button', { name: 'Sign in' }).click();
+  await expect(other.getByText(email).or(other.locator('[data-nav="settings"]:visible')).first()).toBeVisible();
+  expect((await snapshot(other)).player.id).toBe(snap.player.id);
+  await elsewhere.close();
+  expect(errors).toEqual([]);
+});
+
+test('three contracts in a row from a fresh start', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = complaints(page);
+  await page.goto('/');
+  for (let n = 1; n <= 3; n++) {
+    await playContract(page);
+    await page.locator('[data-target="next-contract"]').click();
+    expect((await snapshot(page)).player.stats.contracts).toBe(n);
+    await page.locator('[data-target="accept"]').first().click();
+    await page.waitForTimeout(900);
+  }
+  expect((await snapshot(page)).player.level).toBeGreaterThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
+
+for (const level of [14, 30]) {
+  test(`a whole level ${level} contract with the team at work`, async ({ page, context }) => {
+    test.setTimeout(300_000);
+    const errors = complaints(page);
+    await stage(context, `level=${level}`);
+    await page.goto('/');
+    const before = await snapshot(page);
+    const kinds = await playContract(page);
+    const after = await snapshot(page);
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(after.player.stats.contracts).toBeGreaterThan(before.player.stats.contracts);
+    // Nobody is ever paid twice for one bug, whoever got there first.
+    expect(after.player.stats.handFixes - before.player.stats.handFixes).toBeGreaterThanOrEqual(kinds.length);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('two tabs share one company', async ({ context }) => {
+  await stage(context, 'level=12');
+  const [a, b] = [await context.newPage(), await context.newPage()];
+  await Promise.all([a.goto('/'), b.goto('/')]);
+  for (const tab of [a, b]) await tab.locator('[data-nav="shop"]:visible').click();
+  const before = await snapshot(a);
+  const next = before.equipment.scrubber + 1;
+  const buy = (tab: typeof a) => tab.request.post('/api/game', { data: { type: 'buy_equipment', key: 'coffee', tier: before.equipment.coffee + 1 } });
+  await Promise.all([buy(a), buy(b), buy(a), buy(b)]);
+  const after = await snapshot(b);
+  expect(after.equipment.coffee - before.equipment.coffee).toBeLessThanOrEqual(1);
+  expect(after.equipment.scrubber).toBeLessThan(next + 1);
+  expect(after.player.money).toBeGreaterThanOrEqual(0);
+});
+
+test('a repair made offline is paid once the network returns', async ({ page, context }) => {
+  await page.goto('/');
+  await scrub(page);
+  await expect.poll(async () => (await snapshot(page)).player.stats.handFixes).toBe(1);
+  await page.locator('[data-target="syntax-slot"]').first().waitFor();
+  await page.waitForTimeout(600);
+  await context.setOffline(true);
+  await fillGaps(page);
+  await expect(page.getByText(/connection|offline|reconnect/i).first()).toBeVisible({ timeout: 10_000 });
+  await context.setOffline(false);
+  await expect.poll(async () => (await snapshot(page)).player.stats.handFixes, { timeout: 30_000 }).toBe(2);
+});
+
+test('the keyboard reaches every screen, and escape leaves it', async ({ page, context }) => {
+  await stage(context, 'level=26');
+  await page.goto('/');
+  const bench = page.locator('[data-bug][data-state="open"]');
+  await expect(bench).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(bench).toHaveCount(0);
+  for (const screen of ['contracts', 'shop', 'team', 'career', 'settings']) {
+    const nav = page.locator(`[data-nav="${screen}"]:visible`);
+    await nav.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate("document.activeElement !== document.body")).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+});
+
+test('sound settings survive a reload, and less motion means less motion', async ({ page, context }) => {
+  await stage(context, 'level=8');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+  await page.locator('[data-nav="settings"]:visible').click();
+  const music = page.getByRole('slider').first();
+  await music.focus();
+  await page.keyboard.press('Home');
+  await expect.poll(async () => (await snapshot(page)).settings.music).toBe(0);
+  await page.reload();
+  expect((await snapshot(page)).settings.music).toBe(0);
+});
+
+for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 768], ['tablet', 820, 1180], ['phone', 390, 844], ['small phone', 360, 640]] as const) {
+  test(`every screen fits a ${name}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
+    await stage(context, 'level=30');
+    const page = await context.newPage();
+    const errors = complaints(page);
+    await page.goto(process.env.BASE_URL!);
+    for (const screen of ['desk', 'office', 'contracts', 'shop', 'team', 'career', 'settings']) {
+      const nav = page.locator(`[data-nav="${screen}"]:visible`);
+      if (await nav.count()) await nav.first().click();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `.data/screens/${width}-${screen}.png` });
+      const wide = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+      expect(wide, screen).toBeLessThanOrEqual(0);
+    }
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+}
+
+test('strangers see no workbench data and get no session from bad requests', async ({ request }) => {
+  expect((await request.post('/api/game', { data: { type: 'sync' } })).status()).toBe(401);
+  expect((await request.post('/api/game', { data: { type: 'give_money', amount: 1 } })).status()).toBe(422);
+});

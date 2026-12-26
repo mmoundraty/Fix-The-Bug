@@ -1,0 +1,37 @@
+.note {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 66px;
+  padding: 0.65rem 1.4rem 0.7rem 0.8rem;
+  background: #ffdf8e;
+  color: #3b2f14;
+  text-align: left;
+  /* A dog-eared corner. */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 17px), calc(100% - 17px) 100%, 0 100%);
+  animation: stick 320ms var(--ease-snap);
+  transition: background 120ms;
+}
+.note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 17px;
+  height: 17px;
+  background: linear-gradient(135deg, #d3a94c 50%, transparent 51%);
+}
+.note:hover { background: #ffe8a9; }
+@keyframes stick {
+  from { translate: 0 -8px; rotate: -3deg; opacity: 0; }
+}
+.note > svg { flex: none; color: #7c5a14; }
+.note > span { flex: 1; min-width: 0; }
+.note b { display: block; font: 400 14px/1.25 var(--font-hud); }
+.note small { font-size: 13px; line-height: 1.35; }
+.note[data-ready] small { font-weight: 600; }
+.note :global(.meter) { height: 6px; margin-top: 5px; background: #d9b765; }
+.note :global(.meter) > i { background: #7c5a14; }

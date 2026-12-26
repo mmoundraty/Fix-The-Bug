@@ -1,0 +1,25 @@
+.crew { min-height: 0; }
+.crew button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem 0.4rem 0.3rem;
+  border-radius: 4px;
+  text-align: left;
+}
+.crew button:hover { background: var(--color-bay); }
+.crew button > span { flex: 1; min-width: 0; }
+.crew b { display: block; font: 400 13px/1.2 var(--font-hud); }
+.crew small {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 4px;
+  color: var(--color-ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew :global(.meter) { height: 5px; }
+.crew p { padding: 0.35rem 0.4rem 0; color: var(--color-ink-3); font-size: 13px; line-height: 1.4; }
+.crew p[data-warn] { color: var(--color-warn); }

@@ -1,0 +1,33 @@
+.floor {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+.critter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  touch-action: none;
+  will-change: transform;
+}
+/* A finger-sized target around a small animal. */
+.critter::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.critter svg { display: block; filter: drop-shadow(0 3px 0 rgb(3 5 10 / 0.45)); }
+.stepA { animation: step 180ms steps(1) infinite; }
+.stepB { animation: step 180ms steps(1) -90ms infinite; }
+@keyframes step {
+  50% { visibility: hidden; }
+}
+.critter[data-resting] :is(.stepA, .stepB) { animation-play-state: paused; }
+.critter[data-flat] { pointer-events: none; animation: gone 500ms ease-in 950ms both; }
+.critter[data-flat] svg { scale: 1.35 0.5; filter: none; transition: scale 90ms ease-out; }
+@keyframes gone {
+  to { opacity: 0; }
+}

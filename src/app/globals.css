@@ -1,0 +1,220 @@
+@import 'tailwindcss';
+
+/*
+  Visual language
+  - Clean = deep navy, crisp, cool. Dirty = warm rust and maroon pixels ("rot").
+  - Everything the player presses is a physical keycap (cream by default).
+  - HUD type is Departure Mono (pixel), sentences are Onest, code is JetBrains Mono.
+  - Green = repaired, red = broken, amber = warning, violet = AI agents, blue = data/flow, gold = money.
+*/
+@theme {
+  --color-void: #0a0d16;
+  --color-well: #0c101c;
+  --color-bay: #111626;
+  --color-deck: #192035;
+  --color-slab: #232c46;
+  --color-seam: #2d3857;
+
+  --color-ink: #e8ebf5;
+  --color-ink-2: #aab4cf;
+  --color-ink-3: #7f8bab;
+
+  --color-fix: #52dc8f;
+  --color-err: #ff6358;
+  --color-warn: #ffb640;
+  --color-ai: #9d92ff;
+  --color-flow: #58b0ff;
+  --color-coin: #ffd35e;
+
+  --color-rot-1: #26131f;
+  --color-rot-2: #47202b;
+  --color-rot-3: #742f34;
+  --color-rot-4: #ab4a38;
+  --color-rot-5: #e88148;
+
+  --color-key: #ebe5d6;
+  --color-key-edge: #a99f88;
+  --color-key-ink: #252220;
+
+  --color-syn-keyword: #b8a0ff;
+  --color-syn-string: #93e2a8;
+  --color-syn-number: #ffc875;
+  --color-syn-fn: #74c4ff;
+  --color-syn-type: #66dcd4;
+  --color-syn-prop: #f0a8c8;
+  --color-syn-punct: #93a0c2;
+  --color-syn-comment: #6b7798;
+
+  --ease-snap: cubic-bezier(0.34, 1.42, 0.64, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --font-ui: var(--ff-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-hud: var(--ff-hud), ui-monospace, monospace;
+  --font-code: var(--ff-code), ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    background: var(--color-void);
+    color: var(--color-ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  body {
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-flow);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slab) transparent;
+  }
+}
+
+@layer components {
+  /* The signature control. --cap = top face, --edge = skirt, --legend = text. */
+  .keycap {
+    --cap: var(--color-key);
+    --edge: var(--color-key-edge);
+    --legend: var(--color-key-ink);
+    --depth: 5px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0 0.9rem var(--depth);
+    border-radius: 7px;
+    background: var(--cap);
+    color: var(--legend);
+    font-family: var(--font-hud);
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+    touch-action: manipulation;
+    box-shadow:
+      inset 0 calc(var(--depth) * -1) 0 var(--edge),
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 2px 0 #05070d;
+    transition:
+      transform 70ms ease-out,
+      box-shadow 70ms ease-out,
+      filter 120ms ease-out;
+  }
+  .keycap:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .keycap:active:not(:disabled),
+  .keycap[data-pressed='true'] {
+    --depth: 1px;
+    transform: translateY(4px);
+  }
+  .keycap:disabled {
+    filter: saturate(0.25) brightness(0.55);
+  }
+  .keycap[aria-disabled='true'] {
+    opacity: 0.72;
+    cursor: not-allowed;
+  }
+  .keycap-fix {
+    --cap: #52dc8f;
+    --edge: #23834f;
+    --legend: #06210f;
+  }
+  .keycap-ai {
+    --cap: #9d92ff;
+    --edge: #5a4fbd;
+    --legend: #110c33;
+  }
+  .keycap-err {
+    --cap: #ff6358;
+    --edge: #a5322a;
+    --legend: #2d0603;
+  }
+  .keycap-dark {
+    --cap: #2b3553;
+    --edge: #171d31;
+    --legend: var(--color-ink);
+    box-shadow:
+      inset 0 calc(var(--depth) * -1) 0 var(--edge),
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 2px 0 #05070d;
+  }
+  .keycap-sm {
+    --depth: 3px;
+    min-height: 1.875rem;
+    padding: 0 0.6rem var(--depth);
+    font-size: 0.75rem;
+    border-radius: 5px;
+  }
+  .keycap-lg {
+    --depth: 7px;
+    min-height: 3.5rem;
+    padding: 0 1.5rem var(--depth);
+    font-size: 1.0625rem;
+    border-radius: 9px;
+  }
+
+  .panel {
+    background: var(--color-bay);
+    border: 1px solid var(--color-seam);
+    border-radius: 6px;
+  }
+  .hud {
+    font-family: var(--font-hud);
+    letter-spacing: 0;
+  }
+  .meter {
+    display: block;
+    height: 7px;
+    overflow: hidden;
+    background: var(--color-slab);
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    background: var(--color-fix);
+    /* Not width: some of these move twice a second, and a width would lay the page out again on every frame. */
+    transform-origin: left;
+    transition: transform 260ms var(--ease-out-soft);
+  }
+  .locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 1.875rem;
+    color: var(--color-ink-3);
+    font: 400 0.75rem/1.2 var(--font-hud);
+  }
+  .label {
+    font-family: var(--font-hud);
+    font-size: 0.6875rem;
+    color: var(--color-ink-3);
+  }
+}
+
+/* The in-game toggle and the OS preference both land on html[data-motion]. */
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

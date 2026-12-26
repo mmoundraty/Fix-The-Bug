@@ -1,0 +1,85 @@
+/* An old belt pager, left on the desk below the file list. */
+.pager {
+  position: absolute;
+  bottom: 92px;
+  left: 0.7rem;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: 214px;
+  padding: 10px 10px 13px;
+  border-radius: 9px;
+  background: #3b3f4f;
+  box-shadow: inset 0 -5px 0 #262936, inset 0 2px 0 #5b6076, 0 5px 0 #05070d;
+  animation: buzz 420ms steps(6) 2;
+}
+@keyframes buzz {
+  0%, 100% { translate: 0; }
+  20%, 60% { translate: -3px 1px; }
+  40%, 80% { translate: 3px -1px; }
+}
+.lcd {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.55rem 0.65rem 0.8rem;
+  border-radius: 3px;
+  background: #b9cf8a;
+  box-shadow: inset 0 3px 0 rgb(40 60 20 / 0.28);
+  color: #26351a;
+  font: 400 13px/1.25 var(--font-hud);
+}
+.lcd b { font-weight: 400; font-size: 15px; }
+.lcd strong { font-weight: 400; font-size: 19px; }
+/* How long somebody else needs to grab it. */
+.lcd i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: #4d6630;
+  transform-origin: left;
+  animation: fuse linear both;
+}
+@keyframes fuse {
+  to { transform: scaleX(0); }
+}
+.pager button:first-of-type { flex: 1; }
+
+.room {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(6 8 14 / 0.86);
+  animation: dim 160ms ease-out;
+}
+@keyframes dim {
+  from { opacity: 0; }
+}
+.job {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 100%);
+  max-height: 100%;
+  border-top: 5px solid var(--color-err);
+  background: var(--color-bay);
+  outline: none;
+  animation: drop 260ms var(--ease-snap);
+}
+@keyframes drop {
+  from { translate: 0 -26px; opacity: 0; }
+}
+.job > header { display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1rem; }
+.job h2 { flex: 1; font-size: 19px; }
+.job > header strong { color: var(--color-coin); font-weight: 400; font-size: 19px; }
+@media (max-width: 760px) {
+  .pager { top: 8px; bottom: auto; left: 8px; right: 8px; width: auto; flex-wrap: nowrap; align-items: center; }
+  .lcd { padding: 0.35rem 0.6rem 0.6rem; }
+  .lcd span { display: none; }
+  .room { padding: 0; place-items: start stretch; }
+}

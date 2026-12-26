@@ -1,0 +1,42 @@
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.hand,
+.note {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.hand {
+  color: #fff;
+  filter: drop-shadow(0 3px 0 #05070d) drop-shadow(0 0 1px #05070d) drop-shadow(0 0 1px #05070d);
+}
+.note {
+  max-width: min(300px, 80vw);
+  padding: 0.65rem 0.9rem 0.7rem;
+  border-radius: 4px;
+  background: var(--color-key);
+  color: var(--color-key-ink);
+  font: 400 15px/1.3 var(--font-hud);
+  box-shadow: 0 4px 0 #05070d;
+}
+.hand[hidden],
+.note[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.skip {
+  margin-left: auto;
+  padding: 0.5rem 0.7rem;
+  color: var(--color-ink-3);
+  font: 400 13px/1 var(--font-hud);
+}
+.skip:hover {
+  color: var(--color-ink);
+}
+.skip + .skip {
+  margin-left: 0;
+}

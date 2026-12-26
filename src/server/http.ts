@@ -1,0 +1,36 @@
+import 'server-only';
+import type { z } from 'zod';
+import { GameError } from '@/game/types';
+
+const STATUS: Record<GameError['code'], number> = { not_found: 404, not_allowed: 409, too_fast: 425, invalid: 422, cannot_afford: 409, locked: 403, stale: 409 };
+const MAX_BODY = 32_000;
+
+export const fail = (status: number, code: string, message: string, retryMs?: number) => Response.json({ error: { code, message, retryMs } }, { status });
+
+/** Same-origin JSON only, bounded in size and checked against a schema. */
+export async function readBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T> | Response> {
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))) return fail(403, 'forbidden', 'Wrong origin.');
+  if (!request.headers.get('content-type')?.startsWith('application/json')) return fail(415, 'invalid', 'Send JSON.');
+  const text = await request.text();
+  if (text.length > MAX_BODY) return fail(413, 'invalid', 'Too large.');
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return fail(400, 'invalid', 'Malformed JSON.');
+  }
+  const parsed = schema.safeParse(json);
+  return parsed.success ? parsed.data : fail(422, 'invalid', 'Unexpected request.');
+}
+
+/** Refused commands become readable errors; anything unexpected is logged and hidden. */
+export async function handle(work: () => Promise<Response>): Promise<Response> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof GameError) return fail(STATUS[error.code], error.code, error.message, error.retryMs);
+    console.error('[server]', error);
+    return fail(500, 'server', 'Something broke on our side. Your progress is safe.');
+  }
+}

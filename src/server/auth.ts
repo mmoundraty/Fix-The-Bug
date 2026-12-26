@@ -1,0 +1,147 @@
+// Who is playing? Everyone starts as a guest and can attach an email later without losing progress.
+// Two backends behind the same five functions: Supabase Auth when configured, otherwise built-in
+// accounts (scrypt passwords, hashed session tokens), so a fresh clone runs without credentials.
+import 'server-only';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+import { GameError } from '@/game/types';
+import { db } from './db';
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const usesSupabase = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+const COOKIE = 'ftb_session';
+const SESSION_DAYS = 365;
+const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' && process.env.ALLOW_HTTP !== '1', path: '/' } as const;
+
+export interface Account {
+  userId: string;
+  email: string | null;
+  isGuest: boolean;
+}
+
+// ── Supabase ────────────────────────────────────────────────────────────────
+
+async function supabase() {
+  const jar = await cookies();
+  return createServerClient(SUPABASE_URL!, SUPABASE_KEY!, {
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll(list) {
+        try {
+          for (const { name, value, options } of list) jar.set(name, value, options);
+        } catch {
+          // Server components cannot set cookies; the next API call refreshes the session instead.
+        }
+      },
+    },
+  });
+}
+const mirror = (authId: string, email: string | null, isGuest: boolean) =>
+  db.user.upsert({ where: { authId }, create: { authId, email, isGuest }, update: { email, isGuest } });
+const authFailed = (message: string): never => {
+  throw new GameError('not_allowed', message);
+};
+
+// ── Built-in accounts ───────────────────────────────────────────────────────
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number, options: object) => Promise<Buffer>;
+const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString('base64')}$${(await derive(password.normalize(), salt, 64, COST)).toString('base64')}`;
+}
+export async function checkPassword(password: string, stored: string): Promise<boolean> {
+  const [, salt, hash] = stored.split('$');
+  if (!salt || !hash) return false;
+  const expected = Buffer.from(hash, 'base64');
+  return timingSafeEqual(await derive(password.normalize(), Buffer.from(salt, 'base64'), expected.length, COST), expected);
+}
+/** Compared against when the email is unknown, so timing does not reveal which emails exist. */
+let decoy: Promise<string> | undefined;
+
+async function openSession(userId: string): Promise<void> {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await db.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
+  (await cookies()).set(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+}
+async function closeSession(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (token) await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+  jar.delete(COOKIE);
+}
+
+// ── The five functions ──────────────────────────────────────────────────────
+
+export async function currentAccount(): Promise<Account | null> {
+  if (usesSupabase) {
+    const { data } = await (await supabase()).auth.getClaims();
+    if (!data) return null;
+    const { sub, email, is_anonymous } = data.claims;
+    const user = (await db.user.findUnique({ where: { authId: sub } })) ?? (await mirror(sub, email || null, Boolean(is_anonymous)));
+    if (user.isGuest !== Boolean(is_anonymous) || user.email !== (email || null)) await mirror(sub, email || null, Boolean(is_anonymous));
+    return { userId: user.id, email: email || null, isGuest: Boolean(is_anonymous) };
+  }
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+  if (!session || session.expiresAt < new Date()) return null;
+  return { userId: session.userId, email: session.user.email, isGuest: session.user.isGuest };
+}
+
+export async function startGuest(): Promise<void> {
+  if (await currentAccount()) return;
+  if (usesSupabase) {
+    const { data, error } = await (await supabase()).auth.signInAnonymously();
+    if (error || !data.user) return authFailed('Could not start a game right now.');
+    await mirror(data.user.id, null, true);
+    return;
+  }
+  const user = await db.user.create({ data: {} });
+  await openSession(user.id);
+}
+
+/** Attaches an email to the current guest, or creates an account if nobody is playing yet. */
+export async function signUp(email: string, password: string): Promise<{ confirmEmail: boolean }> {
+  const account = await currentAccount();
+  if (account && !account.isGuest) return authFailed('You are already signed in.');
+  if (usesSupabase) {
+    const { auth } = await supabase();
+    const { data, error } = account ? await auth.updateUser({ email, password }) : await auth.signUp({ email, password });
+    if (error || !data.user) return authFailed('That email could not be used. Try signing in instead.');
+    const confirmed = Boolean(data.user.email_confirmed_at);
+    await mirror(data.user.id, confirmed ? email : null, !confirmed);
+    return { confirmEmail: !confirmed };
+  }
+  if (await db.user.findUnique({ where: { email } })) return authFailed('That email could not be used. Try signing in instead.');
+  const data = { email, passwordHash: await hashPassword(password), isGuest: false };
+  if (account) await db.user.update({ where: { id: account.userId }, data });
+  else await openSession((await db.user.create({ data })).id);
+  return { confirmEmail: false };
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  if (usesSupabase) {
+    const { data, error } = await (await supabase()).auth.signInWithPassword({ email, password });
+    if (error) return authFailed('Wrong email or password.');
+    await mirror(data.user.id, email, false);
+    return;
+  }
+  const user = await db.user.findUnique({ where: { email } });
+  const ok = await checkPassword(password, user?.passwordHash ?? (await (decoy ??= hashPassword(randomBytes(12).toString('hex')))));
+  if (!user || !ok) return authFailed('Wrong email or password.');
+  await closeSession();
+  await openSession(user.id);
+}
+
+export async function signOut(): Promise<void> {
+  if (usesSupabase) await (await supabase()).auth.signOut();
+  else await closeSession();
+}

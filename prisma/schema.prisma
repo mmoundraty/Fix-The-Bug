@@ -1,0 +1,449 @@
+// Seeds, not generated content, are stored: files, puzzles and code are recomputed from them.
+// Every table hangs off PlayerProfile, whose row is locked for the length of a command.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Accounts ────────────────────────────────────────────────────────────────
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  /// Supabase Auth user id. Null when the built-in accounts are used.
+  authId       String?        @unique @db.Uuid
+  email        String?        @unique
+  passwordHash String?
+  isGuest      Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  sessions     Session[]
+  profile      PlayerProfile?
+}
+
+/// Built-in accounts only. Stores a hash, so a leaked table cannot be used to sign in.
+model Session {
+  tokenHash String   @id
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Fixed-window counters for sign-in and sign-up, shared by every server instance.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+}
+
+// ── Player ──────────────────────────────────────────────────────────────────
+
+model PlayerProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     String   @db.VarChar(32)
+  /// Drives all of this player's random rolls together with `rolls`.
+  seed        Int
+  rolls       Int      @default(0)
+  officeTier  Int      @default(0)
+  autoApprove Boolean  @default(false)
+  autoDeliver Boolean  @default(true)
+  autoAccept  Boolean  @default(true)
+  rerolledAt  DateTime?
+  dailyKey    String?
+  /// The open hotfix request, if any. Short-lived, never queried.
+  hotfix      Json?
+  nextHotfixAt DateTime?
+  createdAt   DateTime @default(now())
+  /// Agents, tokens and timers have been simulated up to this moment (server clock).
+  settledAt   DateTime
+
+  progression  PlayerProgression?
+  wallet       PlayerWallet?
+  settings     PlayerSettings?
+  tutorial     TutorialProgress?
+  agents       PlayerAgent[]
+  contracts    PlayerContract[]
+  repairs      BugRepair[]
+  equipment    PlayerEquipment[]
+  upgrades     OfficeUpgrade[]
+  achievements PlayerAchievement[]
+  mastery      BugMastery[]
+  records      PersonalRecord[]
+  challenges   WeeklyChallenge[]
+  transactions EconomyTransaction[]
+  events       GameplayEvent[]
+}
+
+model PlayerProgression {
+  playerId        String        @id @db.Uuid
+  player          PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  level           Int           @default(1)
+  xp              Int           @default(0)
+  reputation      Int           @default(0)
+  combo           Int           @default(0)
+  lastFixAt       DateTime?
+  multiFixCharge  Int           @default(0)
+  // Lifetime counters
+  handFixes       Int           @default(0)
+  agentFixes      Int           @default(0)
+  contracts       Int           @default(0)
+  critters        Int           @default(0)
+  bestCombo       Int           @default(0)
+  reviews         Int           @default(0)
+  hotfixes        Int           @default(0)
+  dailies         Int           @default(0)
+  regressions     Int           @default(0)
+  awayFixes       Int           @default(0)
+  tokensSpent     BigInt        @default(0)
+  parBeaten       Int           @default(0)
+
+  @@index([level])
+}
+
+/// CHECK constraints in the migration keep both balances from ever going below zero.
+model PlayerWallet {
+  playerId    String        @id @db.Uuid
+  player      PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  money       BigInt        @default(0)
+  tokens      Float         @default(0)
+  moneyEarned BigInt        @default(0)
+}
+
+model PlayerSettings {
+  playerId String        @id @db.Uuid
+  player   PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  music    Float         @default(0.5)
+  sfx      Float         @default(0.8)
+  ui       Float         @default(0.6)
+  motion   String        @default("auto")
+  theme    String        @default("theme_midnight")
+  trail    String        @default("trail_foam")
+  decor    String[]      @default([])
+}
+
+model TutorialProgress {
+  playerId String        @id @db.Uuid
+  player   PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  step     Int           @default(0)
+  done     Boolean       @default(false)
+  /// Bug types whose hint the player has already seen.
+  seen     String[]      @default([])
+}
+
+// ── Reference data (seeded from src/game/config) ────────────────────────────
+// The game reads its numbers from code. These rows give player data something to point at,
+// so an unknown agent, item or product can never be stored, and make SQL reports readable.
+
+model AgentDefinition {
+  key         String        @id
+  name        String
+  role        String
+  unlockLevel Int
+  agents      PlayerAgent[]
+}
+
+model ContractDefinition {
+  key         String           @id
+  name        String
+  tier        Int
+  unlockLevel Int
+  contracts   PlayerContract[]
+  records     PersonalRecord[]
+}
+
+model EquipmentDefinition {
+  key     String            @id
+  name    String
+  maxTier Int
+  owned   PlayerEquipment[]
+}
+
+model Achievement {
+  key      String              @id
+  name     String
+  text     String
+  unlocked PlayerAchievement[]
+}
+
+// ── Contracts ───────────────────────────────────────────────────────────────
+
+enum ContractKind {
+  tutorial
+  standard
+  daily
+}
+
+enum ContractStatus {
+  offered
+  active
+  completed
+  abandoned
+}
+
+model PlayerContract {
+  id            String             @id @db.Uuid
+  playerId      String             @db.Uuid
+  player        PlayerProfile      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  definitionKey String
+  definition    ContractDefinition @relation(fields: [definitionKey], references: [key])
+  kind          ContractKind
+  status        ContractStatus
+  slot          Int
+  seed          Int
+  tier          Int
+  level         Int
+  client        Int
+  modifier      String?
+  fileCount     Int
+  bugCount      Int
+  hiddenCount   Int
+  effort        Float
+  payRate       Float
+  xpRate        Float
+  rep           Int
+  parSeconds    Int
+  /// UTC day for daily contracts. The unique key below allows one per player per day.
+  periodKey     String?
+  green         Boolean            @default(false)
+  handFixes     Int                @default(0)
+  agentFixes    Int                @default(0)
+  critters      Int                @default(0)
+  critterAt     DateTime?
+  paid          BigInt             @default(0)
+  offeredAt     DateTime
+  acceptedAt    DateTime?
+  completedAt   DateTime?
+  files         ProjectFile[]
+  bugs          BugInstance[]
+  assignments   AgentAssignment[]
+
+  @@unique([playerId, periodKey])
+  @@index([playerId, status])
+}
+
+model ProjectFile {
+  contractId String         @db.Uuid
+  contract   PlayerContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  index      Int
+  path       String
+  seed       BigInt
+  bugs       BugInstance[]
+
+  @@id([contractId, index])
+}
+
+enum BugStatus {
+  hidden
+  open
+  fixed
+}
+
+model BugInstance {
+  id         String            @id @db.Uuid
+  contractId String            @db.Uuid
+  contract   PlayerContract    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  index      Int
+  fileIndex  Int
+  file       ProjectFile       @relation(fields: [contractId, fileIndex], references: [contractId, index], onDelete: Cascade)
+  type       String
+  difficulty Int
+  seed       BigInt
+  status     BugStatus
+  claimedAt  DateTime?
+  attempts   Int               @default(0)
+  regression Boolean           @default(false)
+  repair     BugRepair?
+  assignments AgentAssignment[]
+
+  @@unique([contractId, index])
+}
+
+/// One row per repaired bug, ever. The unique bugId is the database's own guard against paying twice.
+model BugRepair {
+  id        String        @id @default(uuid()) @db.Uuid
+  bugId     String        @unique @db.Uuid
+  bug       BugInstance   @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  playerId  String        @db.Uuid
+  player    PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// Null means the player did it by hand.
+  agentId   String?       @db.Uuid
+  agent     PlayerAgent?  @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  createdAt DateTime
+
+  @@index([playerId, createdAt])
+}
+
+// ── Agents ──────────────────────────────────────────────────────────────────
+
+model PlayerAgent {
+  id             String            @id @db.Uuid
+  playerId       String            @db.Uuid
+  player         PlayerProfile     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  definitionKey  String
+  definition     AgentDefinition   @relation(fields: [definitionKey], references: [key])
+  name           String
+  seed           Int
+  quirk          String
+  level          Int               @default(1)
+  xp             Float             @default(0)
+  speedTier      Int               @default(0)
+  accuracyTier   Int               @default(0)
+  contextTier    Int               @default(0)
+  efficiencyTier Int               @default(0)
+  multitaskTier  Int               @default(0)
+  /// Only works on this contract when set.
+  contractId     String?           @db.Uuid
+  paused         Boolean           @default(false)
+  fixed          Int               @default(0)
+  failed         Int               @default(0)
+  hiredAt        DateTime
+  /// Set when the player let them go. The row stays, because old repairs refer to it.
+  leftAt         DateTime?
+  assignments    AgentAssignment[]
+  repairs        BugRepair[]
+
+  @@index([playerId])
+}
+
+enum JobKind {
+  repair
+  search
+  test
+}
+
+enum JobStatus {
+  active
+  review
+  done
+  failed
+  cancelled
+}
+
+/// The migration adds a partial unique index: one live assignment per bug.
+model AgentAssignment {
+  id         String         @id @db.Uuid
+  agentId    String         @db.Uuid
+  agent      PlayerAgent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  contractId String         @db.Uuid
+  contract   PlayerContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  bugId      String?        @db.Uuid
+  bug        BugInstance?   @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  kind       JobKind
+  status     JobStatus
+  startedAt  DateTime
+  endsAt     DateTime
+  tokens     Int
+  seed       BigInt
+  flawed     Boolean        @default(false)
+  resolvedAt DateTime?
+
+  @@index([agentId, resolvedAt])
+  @@index([contractId, status])
+}
+
+// ── Belongings and milestones ───────────────────────────────────────────────
+
+model PlayerEquipment {
+  playerId      String              @db.Uuid
+  player        PlayerProfile       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  definitionKey String
+  definition    EquipmentDefinition @relation(fields: [definitionKey], references: [key])
+  tier          Int
+
+  @@id([playerId, definitionKey])
+}
+
+/// Themes, scrub trails and decorations the player owns.
+model OfficeUpgrade {
+  playerId    String        @db.Uuid
+  player      PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  key         String
+  purchasedAt DateTime      @default(now())
+
+  @@id([playerId, key])
+}
+
+model PlayerAchievement {
+  playerId       String        @db.Uuid
+  player         PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  achievementKey String
+  achievement    Achievement   @relation(fields: [achievementKey], references: [key])
+  unlockedAt     DateTime
+
+  @@id([playerId, achievementKey])
+}
+
+model BugMastery {
+  playerId String        @db.Uuid
+  player   PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  type     String
+  fixed    Int           @default(0)
+  bestMs   Int?
+
+  @@id([playerId, type])
+}
+
+model PersonalRecord {
+  playerId      String             @db.Uuid
+  player        PlayerProfile      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  definitionKey String
+  definition    ContractDefinition @relation(fields: [definitionKey], references: [key])
+  seconds       Int
+
+  @@id([playerId, definitionKey])
+}
+
+model WeeklyChallenge {
+  playerId  String        @db.Uuid
+  player    PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  periodKey String
+  key       String
+  goal      Int
+  progress  Int           @default(0)
+  claimedAt DateTime?
+
+  @@id([playerId, periodKey, key])
+}
+
+// ── Records ─────────────────────────────────────────────────────────────────
+
+/// Append-only ledger. Summing `money` for a player always equals the wallet.
+model EconomyTransaction {
+  id        BigInt        @id @default(autoincrement())
+  playerId  String        @db.Uuid
+  player    PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// The command that caused it, or "agents" for work done between commands.
+  reason    String
+  money     BigInt
+  tokens    Float
+  xp        Int
+  balance   BigInt
+  /// What was bought, delivered or repaired.
+  ref       String?
+  createdAt DateTime
+
+  @@index([playerId, createdAt])
+}
+
+/// Analytics: what happened and when. No personal data, no device details, no free text.
+model GameplayEvent {
+  id        BigInt        @id @default(autoincrement())
+  playerId  String        @db.Uuid
+  player    PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  name      String
+  level     Int
+  props     Json?
+  createdAt DateTime      @default(now())
+
+  @@index([name, createdAt])
+  @@index([playerId, createdAt])
+}
