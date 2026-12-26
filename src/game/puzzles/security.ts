@@ -95,7 +95,8 @@ export const security: Puzzle<SecuritySpec, SecuritySolution> = {
       const off = Math.abs(luck(rng, field, field.route[0]!, field.route.length) - LUCK[difficulty - 1]!);
       if (off < miss) [best, miss] = [field, off];
     }
-    return { ...best, doors: shuffle(rng, [...words.acts, ...words.fields]).slice(0, 2 + difficulty) };
+    // A few products have a word that is both. An object cannot have the same key twice.
+    return { ...best, doors: shuffle(rng, [...new Set([...words.acts, ...words.fields])]).slice(0, 2 + difficulty) };
   },
   solution: z.array(z.int()).check(z.maxLength(25)),
   validate: (spec, line) =>

@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { functionBlock } from '../code/snippets';
+import { EFFECTS } from '../config/equipment';
 import { pick, shuffle, weighted } from '../rng';
 import type { Puzzle } from './types';
 
@@ -41,7 +42,7 @@ export const syntax: Puzzle<SyntaxSpec, SyntaxSolution> = {
   solution: z.array(z.string().check(z.maxLength(1))).check(z.maxLength(8)),
   validate: (spec, solution) => solution.length === spec.gaps.length && spec.gaps.every((g, i) => g.char === solution[i]),
   solve: (spec) => spec.gaps.map((g) => g.char),
-  minMs: (spec) => 300 * spec.gaps.length,
+  minMs: ({ gaps }, equipment) => 300 * Math.max(1, gaps.length - EFFECTS.assist[equipment.refactor_tool]!),
   code: (spec) => ({
     before: spec.lines.map((text, line) => {
       const gap = spec.gaps.find((g) => g.line === line);

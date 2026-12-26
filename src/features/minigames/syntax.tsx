@@ -114,7 +114,8 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
     else land(into, i, el);
   };
   const typed = useEffectEvent((e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.length !== 1 || meantForOthers(e, root.current)) return;
+    // Not `altKey`: on many Macs the Option key is part of writing a bracket.
+    if (e.ctrlKey || e.metaKey || e.repeat || e.key.length !== 1 || meantForOthers(e, root.current)) return;
     if (tray.includes(e.key)) {
       e.preventDefault();
       place(e.key);

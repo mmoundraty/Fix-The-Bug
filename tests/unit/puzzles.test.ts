@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { BUG_TYPES } from '@/game/config/bugs';
 import { CONTRACTS, CONTRACT_KEYS } from '@/game/config/contracts';
-import { EQUIPMENT_KEYS } from '@/game/config/equipment';
+import { EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
 import { puzzleFor } from '@/game/puzzles';
 import type { EquipmentTiers } from '@/game/puzzles/types';
 import { createRng } from '@/game/rng';
 
 const bare = Object.fromEntries(EQUIPMENT_KEYS.map((k) => [k, 0])) as EquipmentTiers;
+const geared = Object.fromEntries(EQUIPMENT_KEYS.map((k) => [k, EQUIPMENT[k].tiers.length - 1])) as EquipmentTiers;
 const SEEDS = 60;
 
 describe.each(BUG_TYPES)('%s', (type) => {
@@ -55,4 +56,18 @@ describe.each(BUG_TYPES)('%s', (type) => {
       expect(ms).toBeLessThanOrEqual(6000);
     });
   });
+  it('asks for less time once tools do part of the work', () => {
+    let [before, after] = [0, 0];
+    each((spec, difficulty) => {
+      const [ms, quick] = [puzzle.minMs(spec, bare), puzzle.minMs(spec, geared)];
+      expect(quick).toBeLessThanOrEqual(ms);
+      if (difficulty === 5) [before, after] = [before + ms, after + quick];
+    });
+    expect(after).toBeLessThan(before);
+  });
+});
+
+it('names functions with words that JavaScript has left free', () => {
+  for (const { words } of Object.values(CONTRACTS))
+    for (const word of [words.thing, words.things, ...words.acts]) expect(() => new Function(`function ${word}() {}`), word).not.toThrow();
 });
