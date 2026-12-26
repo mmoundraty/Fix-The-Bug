@@ -3,6 +3,7 @@ import { BUG_TYPES } from '../../src/game/config/bugs';
 import { CONTRACTS } from '../../src/game/config/contracts';
 import { puzzleFor } from '../../src/game/puzzles';
 import type { DataMismatchSpec } from '../../src/game/puzzles/data_mismatch';
+import type { SecuritySpec } from '../../src/game/puzzles/security';
 import { createRng } from '../../src/game/rng';
 import { middle } from './driver';
 import { complaints } from './play';
@@ -174,5 +175,25 @@ test('a chip that is held and also called by its key is filed once', async ({ pa
     // Until it has landed.
     await page.waitForTimeout(300);
   }
+  await expect(page.locator('[data-verdict]')).toContainText(' valid');
+});
+
+test('the page can scroll under a hand in mid-stroke', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 560 });
+  await lab(page, 'type=security&d=3&seed=3');
+  const puzzle = puzzleFor('security');
+  const spec = puzzle.generate(createRng(3), 3, CONTRACTS.todo.words) as SecuritySpec;
+  const field = page.locator('[data-field]');
+  const top = (await field.boundingBox())!.y;
+  const done = await page.locator('[data-lock][data-on]').count();
+  for (const [i, c] of (puzzle.solve(spec) as number[]).slice(done - 1).entries()) {
+    const b = (await field.boundingBox())!;
+    await page.mouse.move(b.x + (((c % spec.cols) + 0.5) * b.width) / spec.cols, b.y + ((Math.floor(c / spec.cols) + 0.5) * b.height) / spec.rows, { steps: i ? 5 : 1 });
+    if (i === 0) await page.mouse.down();
+    if (i === 3) await page.mouse.wheel(0, 60);
+    await page.waitForTimeout(60);
+  }
+  await page.mouse.up();
+  expect((await field.boundingBox())!.y).toBeLessThan(top - 20);
   await expect(page.locator('[data-verdict]')).toContainText(' valid');
 });

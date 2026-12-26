@@ -41,7 +41,8 @@ export function startDrag(event: Pointer, { onMove, onEnd }: DragHandlers): void
     if (trail.length > 12) trail = trail.slice(-12);
     frame ||= requestAnimationFrame(() => {
       frame = 0;
-      onMove?.(state());
+      // The piece may be gone, together with everything it was dragged across.
+      if (el.isConnected) onMove?.(state());
     });
   };
   const finish = (e: Event) => {

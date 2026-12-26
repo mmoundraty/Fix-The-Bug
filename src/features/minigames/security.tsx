@@ -188,9 +188,12 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button > 0 || over.current || busy.current) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const size = box.width / cols;
-    const at = (x: number, y: number) => [(x - box.left) / size, (y - box.top) / size] as const;
+    // Measured every time: the page can scroll in the middle of a long stroke.
+    const at = (x: number, y: number) => {
+      const box = field.current!.getBoundingClientRect();
+      const size = box.width / cols;
+      return [(x - box.left) / size, (y - box.top) / size] as const;
+    };
     const [u, v] = at(e.clientX, e.clientY);
     const c = Math.max(0, Math.min(rows - 1, Math.floor(v))) * cols + Math.max(0, Math.min(cols - 1, Math.floor(u)));
     if (gaps.includes(c)) return;

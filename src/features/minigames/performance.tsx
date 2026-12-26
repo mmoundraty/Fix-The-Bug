@@ -141,8 +141,6 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
   const grab = (e: React.PointerEvent<HTMLElement>, from: number) => {
     if (solved || hand !== null || e.button > 0 || (from === BENCH ? spare : crew[from]!) < 1) return;
     const el = carried.current!;
-    const floor = line.current!.getBoundingClientRect();
-    const spots = stages.map((_, i) => centre(bodies.current[i]!));
     const rest = from === BENCH ? crew : crew.with(from, crew[from]! - 1);
     const reach = REACH * EFFECTS.magnet[equipment.mouse]!;
     const open = (to: number) => to === BENCH || rest[to]! < SEATS;
@@ -160,6 +158,9 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     audio.sfx('grab');
     startDrag(e, {
       onMove({ x, y }) {
+        // Measured every time: the page can scroll underneath.
+        const floor = line.current!.getBoundingClientRect();
+        const spots = stages.map((_, i) => centre(bodies.current[i]!));
         // Anywhere below the line is the bench. On the line it is whichever machine is closest.
         const beside = y < floor.top - reach || x < floor.left - reach || x > floor.right + reach;
         const far = spots.map((s) => Math.abs(s.x - x));
