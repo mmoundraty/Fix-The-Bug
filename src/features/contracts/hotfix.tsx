@@ -11,18 +11,20 @@ import { audio } from '@/lib/audio';
 import { money } from '@/lib/format';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { useNow } from '@/lib/use-now';
-import { onEvents, send, serverNow, useGame } from '@/stores/game';
+import { onEvents, send, serverNow, toast, useGame } from '@/stores/game';
 import css from './hotfix.module.css';
 
-/** Now and then something breaks in production and only the player can fix it. Ignoring the pager costs nothing. */
-export function Hotfix() {
+/**
+ * Now and then something breaks in production and only the player can fix it. Ignoring the pager costs nothing.
+ * Stays mounted while something covers it, or half a repair and the word "ignore" would be forgotten.
+ */
+export function Hotfix({ open, setOpen, covered }: { open: Call | null; setOpen: (call: Call | null) => void; covered: boolean }) {
   const call = useGame((s) => s.snap.player.hotfix);
-  const [open, setOpen] = useState<Call | null>(null);
   const [ignored, setIgnored] = useState<string | null>(null);
   const now = useNow(1000);
   useEffect(() => onEvents((events) => events.some((e) => e.type === 'hotfix') && audio.sfx('hotfix')), []);
-  if (open) return <Job call={open} onDone={() => setOpen(null)} />;
-  if (!call || call.id === ignored || (call.takenAt === null && call.expiresAt <= now)) return null;
+  if (open) return <Job call={open} covered={covered} onDone={() => setOpen(null)} />;
+  if (covered || !call || call.id === ignored || (call.takenAt === null && call.expiresAt <= now)) return null;
   const take = async () => {
     audio.sfx('press');
     // Its clock starts on the server the moment it is taken, so wait for the answer.
@@ -43,7 +45,7 @@ export function Hotfix() {
   );
 }
 
-function Job({ call, onDone }: { call: Call; onDone: () => void }) {
+function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: () => void }) {
   const equipment = useGame((s) => s.snap.equipment);
   const compact = useMedia(COMPACT);
   const [solved, setSolved] = useState(false);
@@ -53,11 +55,15 @@ function Job({ call, onDone }: { call: Call; onDone: () => void }) {
   const onSolve = (solution: unknown) => {
     setSolved(true);
     audio.sfx('part_clean');
-    const paid = send({ type: 'fix_hotfix', id: call.id, solution });
+    const before = useGame.getState().snap.player.stats.hotfixes;
+    const paid = send({ type: 'fix_hotfix', id: call.id, solution }).then((r) => {
+      // Clients do not wait forever. Whoever takes too long is not paid, so say so.
+      if (r?.snapshot.player.stats.hotfixes === before) toast('Somebody else got that one.', 'bad');
+    });
     void Promise.all([paid, new Promise((r) => setTimeout(r, OUTRO_MS + 500))]).then(onDone);
   };
   return (
-    <div className={css.room}>
+    <div className={css.room} style={{ visibility: covered ? 'hidden' : undefined }}>
       <section ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.job} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onDone())}>
         <header>
           <h2 className="hud">{CONTRACTS[call.key].name}{solved ? ' is back up' : ' is down'}</h2>

@@ -117,6 +117,31 @@ test('a bug that surfaces next to the open one leaves the work in hand alone', a
   throw new Error('No file had a hidden bug, so this proved nothing.');
 });
 
+test('an urgent job waits under whatever covers it, and an ignored call stays ignored', async ({ page, context }) => {
+  await stage(context, 'level=30', 'hotfix=1');
+  await page.goto('/');
+  const pager = page.getByLabel('Hotfix request');
+  const job = page.getByRole('dialog', { name: /^Hotfix for/ });
+  const visitShop = async () => {
+    await page.locator('[data-nav="shop"]:visible').click();
+    await expect(page.getByRole('dialog', { name: 'Shop' })).toBeVisible();
+    await expect(job).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Shop' })).toBeHidden();
+  };
+  await pager.getByRole('button', { name: 'Fix it' }).click();
+  const puzzle = job.locator('[data-lab] > *').first();
+  await puzzle.evaluate((el) => el.setAttribute('data-mine', ''));
+  await visitShop();
+  await expect(job).toBeVisible();
+  await expect(puzzle).toHaveAttribute('data-mine', '');
+
+  await job.getByRole('button', { name: 'esc' }).click();
+  await pager.getByRole('button', { name: 'Ignore' }).click();
+  await visitShop();
+  await expect(pager).toBeHidden();
+});
+
 test('two tabs share one company', async ({ context }) => {
   await stage(context, 'level=12');
   const [a, b] = [await context.newPage(), await context.newPage()];

@@ -12,7 +12,7 @@ import { Settings } from '@/features/settings/settings';
 import { Guide } from '@/features/tutorial/guide';
 import { Shop } from '@/features/upgrades/shop';
 import { contractSlots } from '@/game/engine/world';
-import type { Contract, GameEvent, Snapshot } from '@/game/types';
+import type { Contract, GameEvent, Hotfix as Call, Snapshot } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { attachFx, resize } from '@/lib/fx';
 import { type Account, activeContracts, closeBug, connect, currentContract, goTo, hydrate, onEvents, openContract, openOverlay, send, shownHealth, touch, useGame } from '@/stores/game';
@@ -30,8 +30,9 @@ export function Game({ initial, account }: { initial: Snapshot | null; account: 
   const overlay = useGame((s) => s.overlay);
   const contract = useGame(currentContract);
   const [shipped, setShipped] = useState<{ contract: Contract; result: Delivered | null; levels: number[] } | null>(null);
+  const [urgent, setUrgent] = useState<Call | null>(null);
   const watching = useRef<Contract | null>(null);
-  useLayoutEffect(() => void (watching.current = screen === 'workspace' && !overlay ? contract : null));
+  useLayoutEffect(() => void (watching.current = screen === 'workspace' && !overlay && !urgent ? contract : null));
   useUpkeep();
 
   useEffect(
@@ -74,7 +75,7 @@ export function Game({ initial, account }: { initial: Snapshot | null; account: 
         {overlay === 'team' && <Team />}
         {overlay === 'career' && <Career />}
         {(overlay === 'settings' || overlay === 'account') && <Settings account={overlay === 'account'} />}
-        {!overlay && !shipped && <Hotfix />}
+        <Hotfix open={urgent} setOpen={setUrgent} covered={overlay !== null || shipped !== null} />
         {shipped && <Delivery {...shipped} onDone={leaveDelivery} />}
         <AwayLog />
       </div>

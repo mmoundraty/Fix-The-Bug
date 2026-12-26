@@ -171,7 +171,7 @@ export interface Hotfix {
   pay: number;
   xp: number;
   expiresAt: number;
-  /** Once taken it no longer expires while the player works on it. */
+  /** From then on the client waits `ECONOMY.claimMs`, several times what any repair takes. */
   takenAt: number | null;
 }
 
