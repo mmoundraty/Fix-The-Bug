@@ -9,6 +9,7 @@ import { audio } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { meantForOthers } from '@/lib/keys';
+import { nudge } from '@/lib/motion';
 import type { MinigameProps } from './types';
 
 const NAMES: Record<string, string> = {
@@ -59,7 +60,7 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
   };
   const refuse = (el: HTMLElement, slot?: HTMLElement | null) => {
     audio.sfx('reject');
-    slot?.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 220 });
+    nudge(slot, [{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 220 });
     void springTo(el, 'translate(0,0)', { ms: 240 });
   };
 
@@ -99,7 +100,7 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
         audio.sfx('drop');
         void springTo(el, 'translate(0,0)', { ms: 200 });
         // A plain click shows where it wants to go.
-        if (tap) for (const t of targets) slots.current[t.k]?.animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 260 });
+        if (tap) for (const t of targets) nudge(slots.current[t.k], [{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 260 });
       },
     });
   };

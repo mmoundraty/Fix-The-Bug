@@ -6,6 +6,7 @@ import { type DependencySolution, type DependencySpec, dependency, joints } from
 import { audio, ladder } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { nudge, unseen } from '@/lib/motion';
 import css from './dependency.module.css';
 import { Contents, Crumbs, Face, Slot, Tab, jointColors } from './dependency-parts';
 import type { MinigameProps } from './types';
@@ -122,7 +123,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     const bad = clash(i, h);
     if (bad >= 0) {
       audio.sfx('reject');
-      for (const clip of clips(bad)) clip.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 240 });
+      for (const clip of clips(bad)) nudge(clip, [{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 240 });
       const back = from !== null && seated[from] === null ? from : null;
       send(i, back);
       return back === null ? undefined : commit(put(seated, i, back));

@@ -6,6 +6,7 @@ import { type BrokenFunctionSolution, type BrokenFunctionSpec, broken_function }
 import { audio, ladder } from '@/lib/audio';
 import { type DragState, nearest, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import { Cable, CableRig } from './broken_function-cables';
 import css from './broken_function.module.css';
 import { Hole, PAINTS, Peg, paintVars } from './broken_function-shapes';
@@ -141,7 +142,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const c = rig.current!.cables[i]!;
     const socket = sockets.current[k]!;
     audio.sfx('reject');
-    socket.animate([{ translate: '0' }, { translate: '5px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 240 });
+    nudge(socket, [{ translate: '0' }, { translate: '5px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 240 });
     socket.dataset.wrong = '';
     setTimeout(() => delete socket.dataset.wrong, 420);
     c.v.x = -620;

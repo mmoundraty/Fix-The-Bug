@@ -7,7 +7,7 @@ import { does, faults, type RuntimeSolution, type RuntimeSpec } from '@/game/puz
 import { audio } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import { frame, type Made, Paints, Pictogram, Product } from './runtime-parts';
 import type { MinigameProps } from './types';
 import css from './runtime.module.css';
@@ -185,7 +185,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     if (!left) onSolve(next.slice(0, steps));
   };
 
-  const hop = (el: HTMLElement | null | undefined) => el?.animate([{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+  const hop = (el: HTMLElement | null | undefined) => nudge(el, [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
   const refuse = (el: HTMLElement, step: number) => {
     const at = centre(homes.current[step]!);
     audio.sfx('reject');

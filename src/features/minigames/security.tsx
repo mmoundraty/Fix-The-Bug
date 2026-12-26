@@ -5,7 +5,7 @@ import { type SecuritySolution, type SecuritySpec, headStart, joined } from '@/g
 import { audio, ladder } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import css from './security.module.css';
 import type { MinigameProps } from './types';
 
@@ -153,7 +153,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     if (!wall) return;
     audio.sfx('drop', { gain: 0.5, pitch: -4 });
     const push = Math.abs(to - from) === 1 ? [`${(to - from) * 5}px 0`, `${(from - to) * 2}px 0`] : [`0 ${Math.sign(to - from) * 5}px`, `0 ${Math.sign(from - to) * 2}px`];
-    wall.animate([{ translate: '0 0' }, { translate: push[0]! }, { translate: push[1]! }, { translate: '0 0' }], { duration: 170 });
+    nudge(wall, [{ translate: '0 0' }, { translate: push[0]! }, { translate: push[1]! }, { translate: '0 0' }], { duration: 170 });
   };
   /** Moves the end of the line one lock towards the hand. Says whether it could. */
   const step = (dx: number, dy: number, far: number): boolean => {

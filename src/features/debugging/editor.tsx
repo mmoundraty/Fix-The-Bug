@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { composeFile } from '@/game/engine/project';
 import type { Contract } from '@/game/types';
+import { prefersReducedMotion } from '@/lib/motion';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { isFixed, useGame } from '@/stores/game';
 import { BugSection } from './bug-section';
@@ -29,7 +30,7 @@ export function Editor({ contract }: { contract: Contract }) {
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0, behavior: 'instant' });
-    scroller.current?.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.22,1,.36,1)' });
+    if (!prefersReducedMotion()) scroller.current?.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.22,1,.36,1)' });
   }, [contract.seed, fileIndex]);
 
   let line = 1;

@@ -11,6 +11,7 @@ import { specFor } from '@/game/engine/project';
 import type { CodeBlock } from '@/game/puzzles/types';
 import type { Bug, Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
+import { prefersReducedMotion } from '@/lib/motion';
 import { bugKey, closeBug, comboNow, isFixed, openBugAt, repairBug, send, setPartial, useGame } from '@/stores/game';
 import { IN_PLACE } from './bench';
 import css from './editor.module.css';
@@ -53,7 +54,7 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
       const r = el.getBoundingClientRect();
       // Stay put if everything is in view already.
       if (r.top >= box.top + 8 && r.bottom <= box.bottom - 24) return;
-      el.scrollIntoView({ block: r.height > box.height * 0.8 ? 'start' : 'center', behavior: 'smooth' });
+      el.scrollIntoView({ block: r.height > box.height * 0.8 ? 'start' : 'center', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     };
     // The bench unfolds and its game may still be loading, so wait until the height holds still.
     const watch = new ResizeObserver(() => {

@@ -6,7 +6,7 @@ import { type RaceConditionSolution, type RaceConditionSpec, type Shared, clashe
 import { audio, ladder } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import css from './race_condition.module.css';
 import type { MinigameProps } from './types';
 
@@ -158,7 +158,7 @@ export function RaceConditionGame({ spec, equipment, onProgress, onSolve }: Mini
         const moved = at.filter((x, k) => k !== i && Math.abs(x - from[k]!) > 0.02).length;
         const over = Math.abs(want - at[i]!) > 0.6;
         if (moved > pushed || (over && !blocked)) audio.sfx('drop', { gain: 0.6, pan: pan(notch) });
-        if (over && !blocked && dx > 0) wall.current!.animate([{ transform: 'none' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+        if (over && !blocked && dx > 0) nudge(wall.current, [{ transform: 'none' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
         pushed = moved;
         blocked = over;
       },
@@ -236,7 +236,7 @@ export function RaceConditionGame({ spec, equipment, onProgress, onSolve }: Mini
     timers.push(setTimeout(() => {
       const r = wall.current!.getBoundingClientRect();
       for (let k = 0; k < lanes; k++) fx.burst(r.left, r.top + ((k + 0.5) / lanes) * r.height, { count: 8, angle: Math.PI, spread: 1, speed: 260 });
-      wall.current!.animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+      nudge(wall.current, [{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
     }, LEAVE + SWEEP));
     return () => timers.forEach(clearTimeout);
   }, [solved]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once, when it is solved

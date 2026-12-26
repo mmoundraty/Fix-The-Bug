@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { AGENTS } from '@/game/config/agents';
 import { EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
 import { FEATURES } from '@/game/config/levels';
+import { prefersReducedMotion } from '@/lib/motion';
 import { activeContracts, currentContract, isFixed, openOverlay, send, useGame } from '@/stores/game';
 import css from './guide.module.css';
 
@@ -55,18 +56,19 @@ export function Guide({ quiet }: { quiet: boolean }) {
   useEffect(() => {
     if (!hint) return;
     let animation: Animation | undefined;
-    let last = '';
+    let last: number[] = [];
     const visible = (selector: string) => [...document.querySelectorAll(selector)].find((el) => (el as HTMLElement).offsetParent !== null || el.getClientRects().length > 0);
     const place = () => {
       const target = visible(hint.at);
       if (!hand.current || !note.current) return;
       hand.current.hidden = note.current.hidden = !target;
-      if (!target) return void (last = '');
+      if (!target) return void (last = []);
       const r = target.getBoundingClientRect();
       const end = hint.to ? visible(hint.to)?.getBoundingClientRect() : undefined;
-      const signature = [r.left, r.top, r.width, end?.left, end?.top].map((n) => Math.round(n ?? 0)).join();
-      if (signature === last) return;
-      last = signature;
+      const now = [r.left, r.top, r.width, end?.left ?? 0, end?.top ?? 0];
+      // Some buttons bob up and down to be noticed. That is no reason to start the gesture over.
+      if (now.every((n, i) => Math.abs(n - last[i]!) < 8)) return;
+      last = now;
       const box = note.current.getBoundingClientRect();
       const x = r.left + r.width / 2;
       const below = r.bottom + 54 + box.height < window.innerHeight && hint.move !== 'scrub';
@@ -84,7 +86,12 @@ export function Guide({ quiet }: { quiet: boolean }) {
           : hint.move === 'drag' && end
             ? [at(x, r.top + r.height * 0.7, 1.2, 0), at(x, r.top + r.height * 0.7), at(end.left + end.width / 2, end.top + end.height * 0.8), at(end.left + end.width / 2, end.top + end.height * 0.8), at(end.left + end.width / 2, end.top + end.height * 0.8, 1.2, 0)]
             : [at(tapX + 5, tapY + 12, 1.12), at(tapX, tapY, 0.94), at(tapX + 5, tapY + 12, 1.12)];
-      animation = hand.current.animate(frames, { duration: hint.move === 'scrub' ? 2600 : hint.move === 'drag' ? 2000 : 1300, iterations: Infinity, easing: 'ease-in-out' });
+      const duration = hint.move === 'scrub' ? 2600 : hint.move === 'drag' ? 2000 : 1300;
+      animation = hand.current.animate(frames, { duration, iterations: Infinity, easing: 'ease-in-out' });
+      if (!prefersReducedMotion()) return;
+      // Holds still on what it points at.
+      animation.pause();
+      animation.currentTime = duration / 4;
     };
     // Give the element time to arrive, then keep up with scrolling and layout changes.
     const start = setTimeout(place, 250);

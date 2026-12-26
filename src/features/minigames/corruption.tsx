@@ -146,7 +146,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
             pulseAt = now + PULSE_MS;
             puff(surface.blast(at.x / cell, at.y / cell, toCells(BLAST.radius) * grow, (BLAST.power * brush.power) / 10), 46);
             audio.sfx('sort', { pitch: -5 });
-            tool.current!.firstElementChild!.animate([{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], { duration: PULSE_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
+            if (!prefersReducedMotion()) tool.current!.firstElementChild!.animate([{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], { duration: PULSE_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
           }
         } else {
           // Scrubbing beats holding still, but holding still works too.

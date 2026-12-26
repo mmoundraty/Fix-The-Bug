@@ -6,6 +6,7 @@ import { FEATURES, MAX_LEVEL, careerStage, xpToNext } from '@/game/config/levels
 import { contractSlots } from '@/game/engine/world';
 import { audio } from '@/lib/audio';
 import { compact, money } from '@/lib/format';
+import { prefersReducedMotion } from '@/lib/motion';
 import { type Overlay, activeContracts, comboEnds, comboNow, comboPay, goTo, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
 import { SkipIntro } from '@/features/tutorial/guide';
 import { Counter } from './counter';
@@ -128,7 +129,7 @@ export function Combo() {
     if (combo < 2) return;
     // A slower kind of bug can pick up a streak that a quick one would have lost.
     el.current!.hidden = false;
-    if (combo > last.current) el.current?.animate([{ scale: 1.3 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.34,1.42,.64,1)' });
+    if (combo > last.current && !prefersReducedMotion()) el.current?.animate([{ scale: 1.3 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.34,1.42,.64,1)' });
     last.current = combo;
     const from = snap.player.lastFixAt!;
     const timer = setInterval(() => {

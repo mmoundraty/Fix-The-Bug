@@ -6,7 +6,7 @@ import { type DataMismatchSolution, type DataMismatchSpec, type Kind, data_misma
 import { audio } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion } from '@/lib/motion';
 import css from './data_mismatch.module.css';
 import type { MinigameProps } from './types';
 
@@ -91,7 +91,7 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
         for (const [x, angle] of [[spot.left + 8, Math.PI], [spot.right - 8, 0]] as const) {
           fx.burst(x, spot.top + spot.height / 2, { count: 7, colors: [HUES[columns[c]!], '#e8ebf5', '#52dc8f'], angle, spread: 1.1, speed: 170, size: 4 });
         }
-        cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+        if (!prefersReducedMotion()) cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
         setCells((all) => all.with(at, i));
         const left = chips.current.filter((chip) => chip && !('sorted' in chip.dataset)).length;
         onProgress(1 - left / records.length);
@@ -109,8 +109,9 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
       if (!el.isConnected) return;
       audio.sfx('reject', { pan });
       el.dataset.hint = '';
-      cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 230 });
-      cols.current[c]!.querySelector('code')!.animate([{ color: '#ffb640', transform: 'scale(1.28)' }, { color: '#ffb640', transform: 'scale(1.1)', offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
+      nudge(cols.current[c], [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 230 });
+      const grow = (scale: number) => ({ color: '#ffb640', ...(calm ? {} : { transform: `scale(${scale})` }) });
+      cols.current[c]!.querySelector('code')!.animate([grow(1.28), { ...grow(1.1), offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
     }, calm ? 0 : 120);
     void el.animate(
       [

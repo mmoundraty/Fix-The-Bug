@@ -9,7 +9,7 @@ import { type DuplicateSolution, type DuplicateSpec, copiesIn, difference } from
 import { audio } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion } from '@/lib/motion';
 import css from './duplicate.module.css';
 import type { MinigameProps } from './types';
 
@@ -141,7 +141,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
       audio.sfx('reject');
       setKept((now) => [...now.filter((k) => k !== i), i]);
       setFlash((n) => n + 1);
-      el.animate([{ transform: `translateX(${way * -9}px)` }, { transform: `translateX(${way * 4}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+      nudge(el, [{ transform: `translateX(${way * -9}px)` }, { transform: `translateX(${way * 4}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
     }, () => {});
   };
 
@@ -151,7 +151,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
     if (i === 0) {
       e.preventDefault();
       audio.sfx('reject', { gain: 0.6 });
-      el.animate([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 180 });
+      nudge(el, [{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 180 });
       return;
     }
     const r = el.getBoundingClientRect();
@@ -164,7 +164,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
     const { dataset } = stage.current!;
     dataset.busy = '';
     audio.sfx('grab');
-    twin.animate([{ scale: 1 }, { scale: 1.03 }], { duration: 100, fill: 'forwards' });
+    twin.animate([{ scale: 1 }, { scale: 1.03 }], { duration: prefersReducedMotion() ? 1 : 100, fill: 'forwards' });
     // Between its neighbours it can only slide; the further out it is, the freer it moves.
     const pose = (dx: number, dy: number) => ({ x: dx, y: dy * Math.min(1, 0.2 + Math.abs(dx) / 220), tilt: clamp(dx * 0.03, 8) * roll });
     startDrag(e, {

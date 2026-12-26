@@ -6,6 +6,7 @@ import { helped, lacking, type PerformanceSolution, type PerformanceSpec, SEATS,
 import { audio, type LoopHandle } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { nudge } from '@/lib/motion';
 import { type Line, lineSize, runFlow } from './performance-flow';
 import type { MinigameProps } from './types';
 import css from './performance.module.css';
@@ -26,7 +27,7 @@ const centre = (el: Element) => {
   const b = el.getBoundingClientRect();
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
 };
-const shake = (el: Element | null) => void el?.animate([0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px` })), { duration: 220 });
+const shake = (el: Element | null) => nudge(el, [0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px` })), { duration: 220 });
 
 /** A worker. It turns while there is something to do, and stands still if nobody needs it. */
 const Gear = ({ back = false, idle = false }: { back?: boolean; idle?: boolean }) => (

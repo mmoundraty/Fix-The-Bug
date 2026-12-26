@@ -6,6 +6,7 @@ import { GRID, jobs, PAINTS, type UiBugSolution, type UiBugSpec, type UiPiece } 
 import { audio } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { nudge } from '@/lib/motion';
 import { FACES } from './ui_bug-faces';
 import type { MinigameProps } from './types';
 import css from './ui_bug.module.css';
@@ -125,7 +126,7 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const { coats: list, paint, home } = pieces[i]!;
     if (list && coats[i] !== null && paintOf(i) !== paint) return repaint(i, x, y);
     audio.sfx('press', { gain: 0.6 });
-    if (loose[i]) outlines.current[home]!.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 0.99 }, { scale: 1 }], { duration: 300 });
+    if (loose[i]) nudge(outlines.current[home], [{ scale: 1 }, { scale: 1.06 }, { scale: 0.99 }, { scale: 1 }], { duration: 300 });
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
