@@ -56,6 +56,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     c.goal.x = c.from.x + (board.current!.dataset.compact ? 30 : 42);
     c.goal.y = c.from.y + 9;
     c.seated = c.live = false;
+    c.onArrive = undefined;
   };
 
   useLayoutEffect(() => {
@@ -230,6 +231,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     if (solved || (!step && !act && !(e.key === 'Escape' && aim !== null))) return;
     e.preventDefault();
     e.stopPropagation();
+    if (act && e.repeat) return;
     const c = rig.current!.cables[i]!;
     if (plugged.current[i] !== null) unplug(i);
     if (act && aim !== null) {

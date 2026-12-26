@@ -81,7 +81,8 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
       !prefersReducedMotion() && el?.animate([0, -px, px, -px * 0.6, px * 0.4, 0].map((x) => ({ transform: `translate(${x}px,${Math.abs(x) / 3}px)` })), { duration: ms });
     const run = async (round: number) => {
       const again = round > 0;
-      const left = el.parentElement!.getBoundingClientRect().left;
+      const belt = el.parentElement!;
+      const left = belt.getBoundingClientRect().left + belt.clientLeft;
       const xs = homes.current.slice(0, steps).map((h) => centre(h!).x - left);
       setStage(0);
       setWreck(null);
@@ -89,7 +90,8 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
       el.style.transform = `translate(${xs[0]! - 90}px,0)`;
       hum.set(0.35);
       for (const [i, x] of xs.entries()) {
-        await springTo(el, `translate(${x}px,0)`, { ms: beat * 0.62, easing: 'cubic-bezier(.4,0,.3,1)' });
+        // The wait keeps the pace when the way there takes no time, as with less motion.
+        await Promise.all([springTo(el, `translate(${x}px,0)`, { ms: beat * 0.62, easing: 'cubic-bezier(.4,0,.3,1)' }), wait(beat * 0.62)]);
         if (!live) return;
         if (!prefersReducedMotion()) heads.current[i]!.animate([{ transform: 'none' }, { transform: 'translateY(22px)', offset: 0.4 }, { transform: 'none' }], { duration: Math.max(140, beat * 0.6), easing: 'ease-in-out' });
         await rest(beat * 0.2);
@@ -269,7 +271,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
             e.stopPropagation();
-            tap(place);
+            if (!e.repeat) tap(place);
           }}
         >
           <i className={css.grip} />

@@ -146,8 +146,9 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (solved || e.button > 0) return;
     const el = e.currentTarget;
+    // A second finger would lift a second twin, and nobody would ever put the first one down.
+    if (solved || e.button > 0 || 'held' in el.dataset) return;
     if (i === 0) {
       e.preventDefault();
       audio.sfx('reject', { gain: 0.6 });
@@ -161,6 +162,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
     // Slabs lying against this one get dragged along a little.
     const rubbed = [els.current.slice(1, i).findLast((s) => s), els.current.slice(i + 1).find((s) => s)].filter((s) => !!s);
     const twin = lift(el);
+    el.dataset.held = '';
     const { dataset } = stage.current!;
     dataset.busy = '';
     audio.sfx('grab');

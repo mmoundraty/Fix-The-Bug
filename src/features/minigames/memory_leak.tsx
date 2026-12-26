@@ -55,6 +55,7 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
     onSolve(order);
   });
   const tellLeaks = useEffectEvent(() => plant.current?.leak(leaking));
+  const keepWelding = useEffectEvent(() => held !== null && plant.current?.hold(held));
 
   useEffect(() => {
     const flow = runPlant(
@@ -64,6 +65,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
     );
     plant.current = flow;
     tellLeaks();
+    // The torch may be burning while a phone is turned.
+    keepWelding();
     return flow.stop;
   }, [spec, narrow, band]);
   // Every seal raises the pressure somewhere else.
