@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { specFor } from '@/game/engine/project';
 import type { Command } from '@/game/engine/schema';
 import { toSnapshot } from '@/game/engine/snapshot';
+import { puzzleFor } from '@/game/puzzles';
 import { GameError } from '@/game/types';
 import { Table } from './helpers';
 
@@ -72,6 +74,24 @@ describe('a first visit', () => {
     expect(store.useGame.getState().live).toBe(true);
     expect(store.useGame.getState().openBug).toBe(0);
   });
+});
+
+it('counts a repair even when the bug was put back while it was being finished', async () => {
+  const { store, table, sent, pass } = await browser();
+  store.touch();
+  await pass(100);
+  const contract = store.currentContract(store.useGame.getState())!;
+  const bug = contract.bugs[0]!;
+  store.openBugAt(contract, bug);
+  await pass(5000);
+  // Escape in mid-stroke, another tab, a second finger: the last piece still lands.
+  store.closeBug();
+  void store.repairBug(contract, bug, puzzleFor(bug.type).solve(specFor(contract, bug)));
+  await pass(100);
+  await pass(5000);
+  expect(sent.slice(0, 6)).toEqual(['guest', 'sync', 'claim', 'release', 'claim', 'repair']);
+  expect(table.world.player.stats.handFixes).toBe(1);
+  expect(store.useGame.getState().toasts).toEqual([]);
 });
 
 describe('talking to the server', () => {

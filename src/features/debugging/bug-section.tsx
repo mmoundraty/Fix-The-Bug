@@ -28,6 +28,8 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
   /** Keeps the minigame on screen for a moment after the last piece, to show it working. */
   const [outro, setOutro] = useState(false);
   const [wasFixed] = useState(fixed);
+  /** How often the server refused the answer. The damage is back then, so the work starts over. */
+  const [refused, setRefused] = useState(0);
   const known = useGame((s) => s.snap.mastery[bug.type].fixed);
   const fresh = useGame((s) => known === 0 && !s.snap.tutorial.seen.includes(bug.type));
   const section = useRef<HTMLElement>(null);
@@ -73,7 +75,7 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
     const lastInFile = remaining(contract).filter((b) => b.fileIndex === fileIndex).length <= 1;
     audio.sfx(lastInFile ? 'file_clean' : 'part_clean', { pitch: lastInFile ? 0 : ladder(Math.min(9, comboNow(useGame.getState()))) });
     setOutro(true);
-    void repairBug(contract, bug, solution);
+    void repairBug(contract, bug, solution).then((ok) => ok || setRefused((n) => n + 1));
     if (fresh) void send({ type: 'tutorial', seen: type }, { quiet: true });
     timer.current = setTimeout(() => {
       setOutro(false);
@@ -82,9 +84,10 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
   };
   const game = (
     // eslint-disable-next-line react-hooks/static-components -- a lookup in a fixed table, not a new component
-    <Game key={key} spec={spec} equipment={equipment} compact={compact} onProgress={(v) => setPartial(key, v)} onSolve={onSolve} title={kind === 'tutorial'} />
+    <Game key={refused} spec={spec} equipment={equipment} compact={compact} onProgress={(v) => setPartial(key, v)} onSolve={onSolve} title={kind === 'tutorial'} />
   );
   const state = fixed ? 'fixed' : open ? 'open' : 'dirty';
+  const take = () => !fixed && !open && openBugAt(contract, bug);
 
   return (
     <section
@@ -94,14 +97,14 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
       data-type={type}
       data-state={state}
       style={{ '--tint': def.color } as React.CSSProperties}
-      onPointerDownCapture={() => !fixed && !open && openBugAt(contract, bug)}
+      onPointerDownCapture={take}
     >
       <button
         type="button"
         className={css.marker}
         disabled={fixed}
         aria-label={fixed ? `${def.name}, repaired` : `${def.name} on line ${first}. ${def.hint}`}
-        onClick={() => !fixed && openBugAt(contract, bug)}
+        onClick={take}
       >
         <Icon name={fixed ? 'check' : `bug_${type}`} size={16} />
       </button>

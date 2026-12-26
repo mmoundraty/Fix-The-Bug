@@ -299,25 +299,19 @@ export function openFile(fileIndex: number): void {
   set({ fileIndex });
 }
 
-const target = (contractSeed: number, bugIndex: number) => (snap: Snapshot) => {
-  const contract = snap.contracts.find((c) => c.seed === contractSeed && c.status === 'active');
-  const bug = contract?.bugs.find((b) => b.index === bugIndex);
-  return contract && bug ? { contractId: contract.id, bugId: bug.id } : null;
+/** A command about one bug, written when its turn comes. Until then the server's copy may have replaced the opening contract, ids and all. */
+const about = (contract: Contract, bug: Bug, write: (at: { contractId: string; bugId: string }, now: Bug) => Command | null): Order => (snap) => {
+  const c = snap.contracts.find((x) => x.seed === contract.seed && x.status === 'active');
+  const b = c?.bugs.find((x) => x.index === bug.index);
+  return c && b ? write({ contractId: c.id, bugId: b.id }, b) : null;
 };
 
-/** Tells the server the player has this bug in hand, so agents leave it alone and its clock starts. */
-export function claimBug(contract: Contract, bug: Bug): void {
-  const find = target(contract.seed, bug.index);
-  void send((snap) => {
-    const at = find(snap);
-    return at && { type: 'claim', ...at };
-  }, { quiet: true });
-}
 export function openBugAt(contract: Contract, bug: Bug): void {
   if (get().openBug === bug.index) return;
   closeBug();
   set({ openBug: bug.index, partial: null });
-  claimBug(contract, bug);
+  // Tells the server it is in hand, so agents leave it alone and its clock starts.
+  void send(about(contract, bug, (at) => ({ type: 'claim', ...at })), { quiet: true });
 }
 /** Puts the current bug back without fixing it. */
 export function closeBug(): void {
@@ -327,21 +321,15 @@ export function closeBug(): void {
   const bug = contract?.bugs.find((b) => b.index === openBug);
   set({ openBug: null, partial: null });
   if (!contract || !bug || bug.status === 'fixed' || bugKey(contract, bug) in pending) return;
-  const find = target(contract.seed, bug.index);
-  void send((snap) => {
-    const at = find(snap);
-    return at && { type: 'release', ...at };
-  }, { quiet: true });
+  void send(about(contract, bug, (at) => ({ type: 'release', ...at })), { quiet: true });
 }
 /** Shows the repair as done right away and sends the answer. If the server disagrees, the damage returns. */
 export function repairBug(contract: Contract, bug: Bug, solution: unknown): Promise<CommandResult | null> {
   const key = bugKey(contract, bug);
   set((s) => ({ pending: { ...s.pending, [key]: true }, partial: s.partial?.key === key ? null : s.partial }));
-  const find = target(contract.seed, bug.index);
-  return send((snap) => {
-    const at = find(snap);
-    return at && { type: 'repair', ...at, solution };
-  }).then((result) => {
+  // It may have been put back while it was being finished, here or in another tab. The work still counts.
+  void send(about(contract, bug, (at, { claimedAt }) => (claimedAt === null ? { type: 'claim', ...at } : null)), { quiet: true });
+  return send(about(contract, bug, (at) => ({ type: 'repair', ...at, solution }))).then((result) => {
     if (!result) set((s) => ({ pending: Object.fromEntries(Object.entries(s.pending).filter(([k]) => k !== key)) }));
     return result;
   });

@@ -21,10 +21,10 @@ export function goToBug(contract: Contract, bug: Bug): void {
   openBugAt(contract, bug);
 }
 
-/** After a repair. Does nothing if the player has already moved on by themselves. */
+/** After a repair. Does nothing if the player has already moved on by themselves, or if the server sent the repair back. */
 export function advance(seed: number, done: { fileIndex: number; index: number }): void {
   const contract = currentContract(get());
-  if (contract?.seed !== seed || get().openBug !== done.index) return;
+  if (contract?.seed !== seed || get().openBug !== done.index || remaining(contract).some((b) => b.index === done.index)) return;
   const next = nextBug(contract, done);
   if (!next || next.fileIndex === done.fileIndex) {
     if (next) openBugAt(contract, next);

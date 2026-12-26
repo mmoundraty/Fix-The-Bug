@@ -60,6 +60,29 @@ test('looking leaves nothing on the server, the first touch does', async ({ page
   await expect.poll(() => calls.some((c) => c.includes('"claim"'))).toBe(true);
 });
 
+test('a repair that was refused starts over, and one that was interrupted still counts', async ({ page }) => {
+  await page.goto('/');
+  const block = page.locator('[data-bug][data-type="corruption"]').first();
+  await expect(block).toHaveAttribute('data-state', 'open');
+  let refused = false;
+  await page.route('**/api/game', (route) => {
+    if (refused || (route.request().postDataJSON() as { type: string }).type !== 'repair') return route.continue();
+    refused = true;
+    return route.fulfill({ status: 422, json: { error: { code: 'invalid', message: 'That repair does not hold.' } } });
+  });
+  await scrub(page);
+  await expect(page.getByText('That repair does not hold.')).toBeVisible();
+  // The dirt is back, and the brush still works.
+  await expect(block).toHaveAttribute('data-state', 'open');
+  await expect(block.locator('[data-solved]')).toHaveCount(0);
+  const stroke = scrub(page);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await stroke;
+  await expect(block).toHaveAttribute('data-state', 'fixed');
+  await expect.poll(async () => (await snapshot(page)).player.stats.handFixes).toBe(1);
+});
+
 test('three contracts in a row from a fresh start', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = complaints(page);
