@@ -170,7 +170,7 @@ test('sound settings survive a reload, and less motion means less motion', async
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
   await page.locator('[data-nav="settings"]:visible').click();
-  const music = page.getByRole('slider').first();
+  const music = page.getByRole('slider', { name: 'Music' });
   await music.focus();
   await page.keyboard.press('Home');
   await expect.poll(async () => (await snapshot(page)).settings.music).toBe(0);
