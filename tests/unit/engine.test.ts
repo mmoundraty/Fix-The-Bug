@@ -127,6 +127,21 @@ describe('contracts', () => {
       }
     }
   });
+  it('a hidden bug that turns up leaves the blocks around it in place', () => {
+    for (const key of CONTRACT_KEYS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const plan = planProject({ key, seed, level: 100, modifier: null, kind: 'standard' });
+        const bugs = plan.bugs.map(({ hidden: _h, ...b }) => ({ ...b, id: '', status: 'open' as const, claimedAt: null, attempts: 0, regression: false, fixedBy: null, fixedAt: null }));
+        for (const late of bugs) {
+          const file = plan.files[late.fileIndex]!;
+          const keys = (known: typeof bugs) => composeFile({ key, kind: 'standard' }, file, known).map((s) => s.key);
+          const [before, after] = [keys(bugs.filter((b) => b !== late)), keys(bugs)];
+          // Same order, or React would lift the open puzzle out of the page and put it back, with a piece still in the player's hand.
+          expect(after.filter((k) => before.includes(k))).toEqual(before.filter((k) => after.includes(k)));
+        }
+      }
+    }
+  });
   it('code fits a phone', () => {
     let longest = '';
     for (const key of CONTRACT_KEYS) {

@@ -132,7 +132,7 @@ export function composeFile(contract: SpecSource, file: ProjectFile, bugs: reado
   mine.forEach((bug, i) => {
     sections.push({ kind: 'bug', key: `bug-${bug.index}`, bug, code: codeFor(contract, bug) });
     const next = filler[i % filler.length]!;
-    if (i < mine.length - 1 || chance(rng, 0.7)) sections.push({ kind: 'clean', key: `fill-${i}`, lines: next(names(rng, words)) });
+    if (i < mine.length - 1 || chance(rng, 0.7)) sections.push({ kind: 'clean', key: `fill-${bug.index}`, lines: next(names(rng, words)) });
   });
   return sections;
 }
