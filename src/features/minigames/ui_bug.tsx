@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { GRID, jobs, PAINTS, type UiBugSolution, type UiBugSpec, type UiPiece } from '@/game/puzzles/ui_bug';
@@ -55,6 +55,30 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const centre = (s: number) => ({ s, x: (slots[s]!.x + slots[s]!.w / 2) * cw, y: (slots[s]!.y + slots[s]!.h / 2) * ch });
     return { home: centre(pieces[i]!.home), targets: pieces.flatMap((p, k) => (loose[k] ? [centre(p.home)] : [])) };
   };
+  /** The nearest place to (x, y) where a hand can still get hold of the piece. */
+  const within = (i: number, x: number, y: number) => {
+    const { home } = layout(i);
+    const [room, view] = [screen.current!.parentElement!.parentElement!.getBoundingClientRect(), screen.current!.getBoundingClientRect()];
+    const keep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    return {
+      x: keep(home.x + x, room.left - view.left + 24, room.right - view.left - 24) - home.x,
+      y: keep(home.y + y, room.top - view.top + 24, room.bottom - view.top - 24) - home.y,
+    };
+  };
+  // Turning a phone shrinks the surface under a piece that was put down at its edge.
+  const fetchBack = useEffectEvent(() =>
+    els.current.forEach((el, i) => {
+      if (!el || !loose[i] || 'held' in el.dataset) return;
+      const from = where(el);
+      const to = within(i, from.x, from.y);
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 1) el.style.transform = css3(to.x, to.y, from.turn);
+    }),
+  );
+  useEffect(() => {
+    const observer = new ResizeObserver(fetchBack);
+    observer.observe(screen.current!);
+    return () => observer.disconnect();
+  }, []);
   const finish = () => {
     done.current++;
     onProgress(done.current / todo.all);
@@ -105,8 +129,9 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (act !== 'broken') return;
     const el = e.currentTarget;
+    // A second finger on the same piece would count it twice.
+    if (act !== 'broken' || e.button > 0 || 'held' in el.dataset) return;
     const from = where(el);
     const { home, targets } = layout(i);
     const own = pieces[i]!.home;
@@ -147,10 +172,7 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
         if (hit) return refuse(i, el, hit.s, from);
         audio.sfx('drop');
         // It stays where it is put, as long as it can still be reached.
-        const [room, view] = [screen.current!.parentElement!.parentElement!.getBoundingClientRect(), screen.current!.getBoundingClientRect()];
-        const keep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-        const x = keep(home.x + from.x + dx, room.left - view.left + 24, room.right - view.left - 24) - home.x;
-        const y = keep(home.y + from.y + dy, room.top - view.top + 24, room.bottom - view.top - 24) - home.y;
+        const { x, y } = within(i, from.x + dx, from.y + dy);
         void springTo(el, css3(x, y, from.turn), { ms: 160 });
       },
     });

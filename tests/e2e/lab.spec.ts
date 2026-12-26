@@ -137,3 +137,18 @@ test('a piece goes home when its button is let go out of the page’s sight', as
     await page.mouse.up();
   }
 });
+
+test('a piece parked at the edge is still within reach on a narrower screen', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 700 });
+  await lab(page, 'type=ui_bug&d=1&seed=1');
+  const piece = page.locator('[data-piece][data-loose]').first();
+  const from = await middle(piece);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(838, from.y + 30, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect((await middle(piece)).x).toBeGreaterThan(700);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect.poll(async () => (await middle(piece)).x).toBeLessThan(390);
+});
