@@ -159,11 +159,11 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
         const pull = at?.s === own ? (1 - Math.hypot(x, y) / reach) * 0.85 : 0;
         el.style.transform = css3(x * (1 - pull), y * (1 - pull), from.turn * 0.6 * (1 - pull));
       },
-      onEnd({ x: px, y: py, dx, dy }, cancelled) {
+      onEnd({ x: px, y: py, dx, dy, tap: still }, cancelled) {
         delete el.dataset.held;
         const hit = near;
         mark(null);
-        if (!cancelled && Math.hypot(dx, dy) < 6) {
+        if (!cancelled && still) {
           if (loose[i]) void springTo(el, css3(from.x, from.y, from.turn), { ms: 160 });
           return tap(i, px, py);
         }

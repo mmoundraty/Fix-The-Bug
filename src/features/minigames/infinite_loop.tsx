@@ -152,13 +152,13 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
         // Right on the centre a hair's breadth is half a turn.
         if (Math.hypot(p.x - cx, p.y - cy) > 14) follow(i, (x += (turned * notches) / (Math.PI * 2)));
       },
-      onEnd({ dx, dy }) {
+      onEnd({ tap }, cancelled) {
         if (s.solved) return;
         s.lean = rings.map(() => 0);
         s.held = rings.map(() => false);
         setHeld(null);
         // A plain tap is a small turn.
-        if (Math.hypot(dx, dy) < 5) step(i, 1);
+        if (tap && !cancelled) step(i, 1);
         dial.current?.wake();
       },
     });

@@ -89,9 +89,8 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
         const pull = near ? (1 - Math.hypot(near.x - x, near.y - y) / reach) * 0.8 : 0;
         el.style.transform = `translate(${dx + (near ? (near.x - x) * pull : 0)}px,${dy + (near ? (near.y - y) * pull : 0)}px) scale(${1.1 - pull * 0.35})`;
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ dx, dy, tap }, cancelled) {
         delete el.dataset.held;
-        const tap = Math.hypot(dx, dy) < 6;
         // Strong magnets reach the tray. A tap then means the gap that wants this one, not the nearest.
         const hit = cancelled ? null : nearest(home.x + dx, home.y + dy, tap ? targets.filter((t) => t.char === tray[i]) : targets, reach);
         mark(null);

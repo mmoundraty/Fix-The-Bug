@@ -161,6 +161,8 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
       setHover(next && { i, h: next.h });
       if (next) audio.sfx('rotate_tick', { gain: 0.35, pitch: next.h * 2 });
     };
+    // The arrow keys may have left another one floating over its hole.
+    if (aim.current && hover && hover.i !== i) send(hover.i, null);
     aim.current = null;
     el.dataset.held = '';
     audio.sfx('grab');
@@ -183,13 +185,14 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
         clearTimeout(calm);
         calm = setTimeout(() => (box.style.rotate = '0deg'), 60);
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ dx, dy, tap }, cancelled) {
         clearTimeout(calm);
         delete el.dataset.held;
         box.style.rotate = '';
         setHover(null);
         if (!loose) return send(i, from);
-        const hit = cancelled || over.current ? null : nearest(start.e + dx, start.f + dy, targets, reach);
+        // With strong magnets even the tray is within reach of a hole.
+        const hit = cancelled || over.current || tap ? null : nearest(start.e + dx, start.f + dy, targets, reach);
         if (hit) land(i, hit.h, from);
         else putBack(i);
       },

@@ -173,17 +173,17 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
         clearTimeout(still);
         still = setTimeout(() => el.style.setProperty('--tilt', '0deg'), 60);
       },
-      onEnd({ dx, dy, vx, vy }, cancelled) {
+      onEnd({ dx, dy, vx, vy, tap }, cancelled) {
         clearTimeout(still);
         el.style.setProperty('--tilt', '0deg');
         delete el.dataset.held;
         mark(null);
-        const c = cancelled ? null : heading(home.x + dx, home.y + dy, vx, vy);
+        const c = cancelled || tap ? null : heading(home.x + dx, home.y + dy, vx, vy);
         if (c !== null) return send(i, c, el, home);
         audio.sfx('drop');
         void springTo(el, 'none', { ms: 200 });
         // A plain tap points at the places it could go.
-        if (Math.hypot(dx, dy) < 6) for (const col of cols.current) col?.animate([{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        if (tap) for (const col of cols.current) nudge(col, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       },
     });
   };

@@ -212,3 +212,22 @@ test('three quick presses move three workers', async ({ page }) => {
   }
   await expect.poll(spare).toBe(before + 3);
 });
+
+test('a stroke that ends where it began is not a tap', async ({ page }) => {
+  await lab(page, 'type=infinite_loop&d=1&seed=2');
+  const dial = (await page.locator('[data-target="loop-dial"]').boundingBox())!;
+  const rings = () => page.locator('[data-ring]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-valuenow')).join());
+  const reach = Number(await page.locator('[data-ring]').first().getAttribute('data-reach')) * dial.width;
+  const [x, y] = [dial.x + dial.width / 2, dial.y + dial.height / 2 - reach];
+  const before = await rings();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // Straight out and back again, so that nothing turns on the way.
+  await page.mouse.move(x, y - 60, { steps: 5 });
+  await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  expect(await rings()).toBe(before);
+  await page.mouse.click(x, y);
+  await expect.poll(rings).not.toBe(before);
+});

@@ -225,11 +225,11 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
         const pull = at && fits(at.k) ? 0.35 : 0;
         el.style.transform = `translate(${dx + (at ? (at.x - home.x - dx) * pull : 0)}px,${dy + (at ? (at.y - 22 - home.y - dy) * pull : 0)}px) rotate(${Math.max(-7, Math.min(7, dx * 0.03))}deg)`;
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ tap: still }, cancelled) {
         const hit = near;
         mark(null);
         setHeld(null);
-        if (!cancelled && Math.hypot(dx, dy) < 6) {
+        if (!cancelled && still) {
           el.style.transform = '';
           return tap(place);
         }

@@ -11,7 +11,11 @@ export interface DragState {
   /** Speed over the last few frames, px per second. For throwing things. */
   vx: number;
   vy: number;
+  /** The pointer never left the spot where it went down. Carrying something out and back again is not a tap. */
+  tap: boolean;
 }
+/** How far a finger wanders while it means to hold still, in px. */
+const TAP = 6;
 export interface DragHandlers {
   onMove?: (state: DragState) => void;
   /** `cancelled` is true when the browser took the pointer away; put the piece back. */
@@ -28,16 +32,21 @@ export function startDrag(event: Pointer, { onMove, onEnd }: DragHandlers): void
   el.setPointerCapture(pointerId);
   let frame = 0;
   let trail = [{ x: x0, y: y0, t: performance.now() }];
+  let tap = true;
+  const track = ({ clientX: x, clientY: y }: PointerEvent) => {
+    trail.push({ x, y, t: performance.now() });
+    tap &&= Math.hypot(x - x0, y - y0) < TAP;
+  };
   const state = (): DragState => {
     const now = trail[trail.length - 1]!;
     const then = trail.find((p) => now.t - p.t < 90) ?? now;
     const dt = Math.max(0.008, (now.t - then.t) / 1000);
-    return { x: now.x, y: now.y, dx: now.x - x0, dy: now.y - y0, vx: (now.x - then.x) / dt, vy: (now.y - then.y) / dt };
+    return { x: now.x, y: now.y, dx: now.x - x0, dy: now.y - y0, vx: (now.x - then.x) / dt, vy: (now.y - then.y) / dt, tap };
   };
   const move = (e: Event) => {
     const p = e as PointerEvent;
     if (p.pointerId !== pointerId) return;
-    trail.push({ x: p.clientX, y: p.clientY, t: performance.now() });
+    track(p);
     if (trail.length > 12) trail = trail.slice(-12);
     frame ||= requestAnimationFrame(() => {
       frame = 0;
@@ -50,7 +59,7 @@ export function startDrag(event: Pointer, { onMove, onEnd }: DragHandlers): void
     cancelAnimationFrame(frame);
     for (const [type, fn] of listeners) el.removeEventListener(type, fn);
     const cancelled = e.type !== 'pointerup';
-    if (!cancelled) trail.push({ x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY, t: performance.now() });
+    if (!cancelled) track(e as PointerEvent);
     // The last movement may still be waiting for its frame; without it a quick drag would land where it was a moment ago.
     if (!cancelled) onMove?.(state());
     onEnd(state(), cancelled);

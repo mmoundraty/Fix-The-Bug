@@ -182,11 +182,11 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
         const pull = near !== null && near !== BENCH && open(near) ? centre(peg(near, rest)) : { x, y };
         el.style.transform = at({ x: x + (pull.x - x) * 0.4, y: y + (pull.y - y) * 0.4 });
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ tap }, cancelled) {
         const to = near;
         mark(null);
         // A tap sends a worker to the bench. One on the bench asks where to go.
-        if (!cancelled && Math.hypot(dx, dy) < 6) {
+        if (!cancelled && tap) {
           if (from === BENCH) root.current!.querySelectorAll('[data-add]').forEach(shake);
           return void arrive(rest, BENCH, from === BENCH ? 1 : 170);
         }

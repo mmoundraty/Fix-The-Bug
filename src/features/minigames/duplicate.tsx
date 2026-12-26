@@ -182,7 +182,8 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
           delete twin.dataset.armed;
         }
       },
-      onEnd({ dx, dy, vx, vy }, cancelled) {
+      onEnd({ dx, dy, vx, vy, tap }, cancelled) {
+        delete el.dataset.held;
         delete dataset.busy;
         delete dataset.armed;
         delete twin.dataset.armed;
@@ -198,7 +199,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
           if (twins.current.get(el) !== twin) return;
           putDown(el);
           // A plain tap shows which way it wants to go.
-          if (Math.hypot(dx, dy) < 5) el.animate([{ transform: 'none' }, { transform: 'translateX(22px) rotate(.8deg)' }, { transform: 'translateX(-22px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-in-out' });
+          if (tap) nudge(el, [{ transform: 'none' }, { transform: 'translateX(22px) rotate(.8deg)' }, { transform: 'translateX(-22px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-in-out' });
         });
       },
     });
