@@ -1,5 +1,5 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { helped, lacking, type PerformanceSolution, type PerformanceSpec, SEATS, throughput } from '@/game/puzzles/performance';
@@ -122,9 +122,12 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     // Whoever is still on the bench lends a hand at the front.
     onSolve(next.with(0, next[0]! + pool - sum(next)));
   };
+  /** The last order given while somebody was still on the way. Only one: a queue would run on after a held key. */
+  const waiting = useRef<readonly [number, number] | null>(null);
   /** Sends a worker somewhere without dragging. */
   const send = (from: number, to: number) => {
-    if (solved || hand !== null) return;
+    if (solved) return;
+    if (hand !== null) return void (waiting.current = [from, to]);
     const none = from === BENCH ? spare < 1 : !crew[from];
     if (none || (to !== BENCH && crew[to]! >= SEATS)) {
       audio.sfx('reject');
@@ -137,6 +140,15 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     setCrew(rest);
     void arrive(rest, to, 170);
   };
+
+  const catchUp = useEffectEvent(() => {
+    const order = waiting.current;
+    waiting.current = null;
+    if (order) send(...order);
+  });
+  useLayoutEffect(() => {
+    if (hand === null) catchUp();
+  }, [hand]);
 
   const grab = (e: React.PointerEvent<HTMLElement>, from: number) => {
     if (solved || hand !== null || e.button > 0 || (from === BENCH ? spare : crew[from]!) < 1) return;

@@ -197,3 +197,18 @@ test('the page can scroll under a hand in mid-stroke', async ({ page }) => {
   expect((await field.boundingBox())!.y).toBeLessThan(top - 20);
   await expect(page.locator('[data-verdict]')).toContainText(' valid');
 });
+
+test('three quick presses move three workers', async ({ page }) => {
+  await lab(page, 'type=performance&d=5&seed=9');
+  const spare = () => page.locator('[data-bench]').getAttribute('data-bench').then(Number);
+  const before = await spare();
+  const crews = await page.locator('[data-stage]').evaluateAll((els) => els.map((el) => Number((el as HTMLElement).dataset.crew)));
+  const from = crews.findIndex((n) => n >= 3);
+  const less = page.locator(`[data-stage="${from}"] button`);
+  await less.focus();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+  }
+  await expect.poll(spare).toBe(before + 3);
+});
