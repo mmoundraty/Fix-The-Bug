@@ -7,13 +7,27 @@ const MAX_BODY = 32_000;
 
 export const fail = (status: number, code: string, message: string, retryMs?: number) => Response.json({ error: { code, message, retryMs } }, { status });
 
+/** The body as text, or null as soon as it is too large. Strangers get this far, so the rest is never read. */
+async function readText(body: Request['body']): Promise<string | null> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_BODY) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString();
+}
+
 /** Same-origin JSON only, bounded in size and checked against a schema. */
 export async function readBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T> | Response> {
   const origin = request.headers.get('origin');
-  if (origin && new URL(origin).host !== (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))) return fail(403, 'forbidden', 'Wrong origin.');
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  // An origin that is no address, such as "null" from a sandboxed frame, is not ours either.
+  if (origin && URL.parse(origin)?.host !== host) return fail(403, 'forbidden', 'Wrong origin.');
   if (!request.headers.get('content-type')?.startsWith('application/json')) return fail(415, 'invalid', 'Send JSON.');
-  const text = await request.text();
-  if (text.length > MAX_BODY) return fail(413, 'invalid', 'Too large.');
+  const text = await readText(request.body);
+  if (text === null) return fail(413, 'invalid', 'Too large.');
   let json: unknown;
   try {
     json = JSON.parse(text);
