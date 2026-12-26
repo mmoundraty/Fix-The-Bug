@@ -42,6 +42,13 @@ async function browser(table = new Table()) {
   };
   return { store, table, sent, net, money, pass };
 }
+/** Somebody further into the game, whose page has just loaded. */
+async function veteran(level: number) {
+  const table = new Table().promote(level, 1e6);
+  const b = await browser(table);
+  b.store.hydrate(toSnapshot(table.world, table.now), null);
+  return b;
+}
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -64,5 +71,30 @@ describe('a first visit', () => {
     expect(sent).toEqual(['guest', 'sync', 'claim']);
     expect(store.useGame.getState().live).toBe(true);
     expect(store.useGame.getState().openBug).toBe(0);
+  });
+});
+
+describe('talking to the server', () => {
+  it('never lets an old answer replace a newer one', async () => {
+    const { store, net, money, pass } = await veteran(20);
+    // Refused, so the page asks for the truth. That answer is on its way for a long time.
+    net.slow.sync = 5000;
+    void store.send({ type: 'buy_equipment', key: 'coffee', tier: 3 }, { quiet: true });
+    await pass(10);
+    void store.send({ type: 'buy_equipment', key: 'coffee', tier: 1 });
+    await pass(10_000);
+    expect(store.useGame.getState().snap.equipment.coffee).toBe(1);
+    expect(money()).toBeLessThan(1e6);
+  });
+
+  it('keeps checking in after the server had a bad moment', async () => {
+    const { store, sent, net, pass } = await veteran(5);
+    net.fail.add('sync');
+    void store.send({ type: 'sync' }, { quiet: true });
+    await pass(100);
+    net.fail.clear();
+    sent.length = 0;
+    await pass(30_000);
+    expect(sent).toContain('sync');
   });
 });

@@ -201,31 +201,38 @@ export function send(order: Order, { quiet = false } = {}): Promise<CommandResul
       if (!(error instanceof CommandError)) throw error;
       if (error.code === 'signed_out') set({ overlay: 'account' });
       else if (!quiet) toast(error.message, 'bad');
-      if (error.code !== 'signed_out') void refresh();
+      if (error.code !== 'signed_out') refresh();
       return null;
     }
   });
   queue = run.catch(() => {});
   return run;
 }
-/** After a refusal, fetch the truth. Outside `send` so a refused sync can never loop. */
-async function refresh() {
-  try {
-    accept(await request<CommandResult>('/api/game', { type: 'sync' }));
-  } catch {
-    // The next scheduled sync tries again.
-  }
+/** After a refusal, fetch the truth. Outside `send` so a refused sync can never loop, but in its queue, so an old answer never replaces a newer one. */
+function refresh(): void {
+  queue = queue.then(async () => {
+    try {
+      accept(await request<CommandResult>('/api/game', { type: 'sync' }));
+    } catch {
+      syncIn(IDLE_MS);
+    }
+  });
 }
 
+const IDLE_MS = 25_000;
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Next check-in: when the soonest agent job should be done, otherwise every 25 seconds. Never while hidden. */
-function scheduleSync(): void {
+/** Never while hidden: coming back to the page asks right away. */
+function syncIn(ms: number): void {
   clearTimeout(timer);
   if (typeof document === 'undefined' || document.hidden) return;
+  timer = setTimeout(() => void send({ type: 'sync' }, { quiet: true }), ms);
+}
+/** Next check-in: when the soonest agent job should be done, otherwise every 25 seconds. */
+function scheduleSync(): void {
   const now = serverNow();
   const { jobs, player } = get().snap;
-  const soonest = Math.min(...jobs.filter((j) => j.status === 'active').map((j) => j.endsAt), player.nextHotfixAt ?? Infinity, now + 25_000);
-  timer = setTimeout(() => void send({ type: 'sync' }, { quiet: true }), Math.max(1200, soonest - now + 150));
+  const soonest = Math.min(...jobs.filter((j) => j.status === 'active').map((j) => j.endsAt), player.nextHotfixAt ?? Infinity, now + IDLE_MS);
+  syncIn(Math.max(1200, soonest - now + 150));
 }
 
 /** Shows what the server already knew when it rendered the page. Call before the first paint. */
