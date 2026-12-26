@@ -126,7 +126,8 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
         <div className={css.bench} data-open={(open || outro) && playing}>
           <div>
             {(open || outro) && playing && (
-              <div className={css.frame}>
+              // Enter belongs to the part in focus. Without this it would also be the shortcut to the next bug.
+              <div className={css.frame} onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}>
                 {fresh ? (
                   <header className={css.intro}>
                     <Icon name={`bug_${type}`} size={48} />
