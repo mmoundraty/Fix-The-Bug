@@ -3,6 +3,7 @@ import { BUG_TYPES } from '../../src/game/config/bugs';
 import { CONTRACTS } from '../../src/game/config/contracts';
 import { puzzleFor } from '../../src/game/puzzles';
 import { createRng } from '../../src/game/rng';
+import { middle } from './driver';
 import { complaints } from './play';
 import { SOLVERS } from './solvers';
 
@@ -85,4 +86,54 @@ test('syntax keeps up with fast typing', async ({ page }) => {
   expect(missing.length).toBeGreaterThan(1);
   for (const key of missing) await page.keyboard.press(key);
   await expect(page.locator('[data-verdict]')).toContainText(' valid');
+});
+
+test('two hands do not get in each other’s way', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 900 }, hasTouch: true });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  type Finger = { x: number; y: number; id: number };
+  // `touchEnd` lifts exactly the fingers it lists.
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: Finger[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+  await lab(page, 'type=memory_leak&d=1&seed=1');
+  const leaks = page.locator('[data-joint][data-state="leaking"]');
+  const left = { ...(await middle(leaks.nth(0).locator('[data-hit]'))), id: 1 };
+  const right = { ...(await middle(leaks.nth(1).locator('[data-hit]'))), id: 2 };
+  await touch('touchStart', left);
+  await touch('touchStart', left, right);
+  await touch('touchEnd', left);
+  await expect(page.locator('[data-joint][data-held]')).toHaveCount(1);
+  await touch('touchEnd', right);
+  await expect(page.locator('[data-joint][data-held]')).toHaveCount(0);
+
+  await lab(page, 'type=corruption&d=2&seed=1');
+  const b = (await page.locator('[data-target="corruption"]').boundingBox())!;
+  const brush = () => page.locator('[data-target="corruption"] > div').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
+  const one = { x: b.x + 40, y: b.y + 20, id: 1 };
+  const two = { x: b.x + b.width - 40, y: b.y + 20, id: 2 };
+  await touch('touchStart', one);
+  await touch('touchStart', one, two);
+  await touch('touchMove', one, { ...two, x: two.x - 20 });
+  await page.waitForTimeout(100);
+  expect(await brush()).toBeLessThan(b.width / 2);
+  await context.close();
+});
+
+test('a piece goes home when its button is let go out of the page’s sight', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  for (const [query, piece] of [['type=syntax&d=3&seed=1', '[data-key]'], ['type=runtime&d=3&seed=1', '[data-place]']] as const) {
+    await lab(page, query);
+    const held = page.locator(piece).first();
+    const from = await middle(held);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y - 60, { steps: 4 });
+    await expect(held).toHaveCSS('transform', /, -(?!0)\d+(\.\d+)?\)$/);
+    // No release arrives. The mouse just comes back with nothing pressed.
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + 200, y: from.y - 80, buttons: 0 });
+    await expect(held).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    await expect(page.locator('[data-held]')).toHaveCount(0);
+    await page.mouse.up();
+  }
 });

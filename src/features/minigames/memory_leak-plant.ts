@@ -322,8 +322,8 @@ export function runPlant(spec: MemoryLeakSpec, p: Plant, view: PlantView, band: 
       torch ??= audio.loop('weld');
       return true;
     },
-    release() {
-      if (held === null) return;
+    release(j: number) {
+      if (held !== j) return;
       if (heat[held]! >= band) return seal(held, true);
       held = null;
       torch?.stop();

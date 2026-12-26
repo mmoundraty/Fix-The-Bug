@@ -200,7 +200,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     for (let k = steps; k < places.length; k++) if (socketOf(places[k]!) === place) hop(carts.current[k]);
   };
   const grab = (e: React.PointerEvent<HTMLButtonElement>, place: number) => {
-    if (busy.current.has(place) || solved) return;
+    if (e.button > 0 || busy.current.has(place) || solved) return;
     const el = e.currentTarget;
     const home = centre(homes.current[place]!);
     const inside = place < steps;

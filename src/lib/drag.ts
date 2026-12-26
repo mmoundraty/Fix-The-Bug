@@ -54,7 +54,8 @@ export function startDrag(event: Pointer, { onMove, onEnd }: DragHandlers): void
     if (!cancelled) onMove?.(state());
     onEnd(state(), cancelled);
   };
-  const listeners = [['pointermove', move], ['pointerup', finish], ['pointercancel', finish]] as const;
+  // The last one is all there is when the button was let go out of the page's sight, such as in another window.
+  const listeners = [['pointermove', move], ['pointerup', finish], ['pointercancel', finish], ['lostpointercapture', finish]] as const;
   for (const [type, fn] of listeners) el.addEventListener(type, fn);
 }
 
