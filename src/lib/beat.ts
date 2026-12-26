@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { unseen } from './motion';
 
 const BEAT = 1000 / 12;
 /**
@@ -16,7 +17,7 @@ export function useBeat<T extends Element>(still = false) {
       const now = performance.now();
       const passed = now - last;
       last = now;
-      if (document.hidden) return;
+      if (unseen(room.current)) return;
       for (const loop of room.current?.getAnimations({ subtree: true }) ?? []) {
         const effect = loop.effect as KeyframeEffect | null;
         // Asking about an animation or pausing it makes the browser bring all styles up to date, so only once each.

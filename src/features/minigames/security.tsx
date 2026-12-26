@@ -101,7 +101,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     const rattle = setInterval(() => {
       const open = locks.current.filter((el) => el && el.dataset.on === undefined);
       const el = open[(Math.random() * open.length) | 0];
-      if (el && !document.hidden && !prefersReducedMotion()) el.firstElementChild!.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '-6deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 480 });
+      if (el && !unseen(el) && !prefersReducedMotion()) el.firstElementChild!.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '-6deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 480 });
     }, 1300);
     const pending = timers.current;
     return () => {

@@ -2,7 +2,7 @@
 // bottom, shoots them up its tube and into the next hopper. So a slow machine buries itself, and starves the next one.
 // Runs on the clock, not on frames, on one canvas.
 import type { PerformanceSpec } from '@/game/puzzles/performance';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 
 /** Where everything stands, in px, for a line of `count` machines in the given width. */
 export function lineSize(width: number, count: number) {
@@ -165,6 +165,7 @@ export function runFlow(canvas: HTMLCanvasElement, { stages, target }: Performan
   };
 
   const tick = (now: number) => {
+    if (unseen(canvas)) return void (frame = requestAnimationFrame(tick));
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (solvedFor >= 0) {

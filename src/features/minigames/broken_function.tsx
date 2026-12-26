@@ -81,7 +81,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const stir = setInterval(() => {
       const loose = r.cables.filter((c) => !c.seated && !c.held);
       const c = loose[(Math.random() * loose.length) | 0];
-      if (!c || document.hidden) return;
+      if (!c || prefersReducedMotion() || unseen(board.current)) return;
       c.v.y -= 90;
       c.v.x += 60;
       r.wake();

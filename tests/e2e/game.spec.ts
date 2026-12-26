@@ -194,6 +194,38 @@ test('keys go to the job on top, not to the work behind it', async ({ page, cont
   await expect(behind).toHaveCount(1);
 });
 
+test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page, context }) => {
+  await stage(context, 'level=30', 'agents=0');
+  await page.route('**/api/game', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { snapshot?: Snapshot };
+    for (const bug of json.snapshot?.contracts.flatMap((c) => c.bugs) ?? []) bug.type = 'infinite_loop';
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/');
+  const open = page.locator('[data-bug][data-state="open"]');
+  await expect(open).toHaveCount(1);
+  const name = await open.getAttribute('data-bug');
+  await open.locator('[data-ring]').first().focus();
+  // Elsewhere this is the key to the next bug.
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  await expect(open).toHaveAttribute('data-bug', name!);
+
+  const laps = open.locator('p > b');
+  const running = async () => {
+    const before = await laps.textContent();
+    await page.waitForTimeout(250);
+    return (await laps.textContent()) !== before;
+  };
+  expect(await running()).toBe(true);
+  await page.locator('[data-nav="shop"]:visible').click();
+  await expect(page.getByRole('dialog', { name: 'Shop' })).toBeVisible();
+  expect(await running()).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(running).toBe(true);
+});
+
 test('two tabs share one company', async ({ context }) => {
   await stage(context, 'level=12');
   const [a, b] = [await context.newPage(), await context.newPage()];

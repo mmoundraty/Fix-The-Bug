@@ -75,7 +75,7 @@ function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: 
     void Promise.all([paid, new Promise((r) => setTimeout(r, OUTRO_MS + 500))]).then(onDone);
   };
   return (
-    <div ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.room} style={{ visibility: covered ? 'hidden' : undefined }}>
+    <div ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.room} inert={covered} style={{ visibility: covered ? 'hidden' : undefined }}>
       <section className={css.job}>
         <header>
           <h2 className="hud">{CONTRACTS[call.key].name}{solved ? ' is back up' : ' is down'}</h2>

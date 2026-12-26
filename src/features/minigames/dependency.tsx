@@ -76,7 +76,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     // The current looks for a way across.
     const spark = setInterval(() => {
       const tip = bench.current!.querySelector('[data-tip]')?.getBoundingClientRect();
-      if (tip && !document.hidden) fx.burst(tip.right, tip.top + 2, { count: 4, colors: ['#c9e6ff', '#58b0ff'], speed: 110, size: 4, angle: -Math.PI / 2, spread: 0.9, life: 0.4 });
+      if (tip && !unseen(bench.current)) fx.burst(tip.right, tip.top + 2, { count: 4, colors: ['#c9e6ff', '#58b0ff'], speed: 110, size: 4, angle: -Math.PI / 2, spread: 0.9, life: 0.4 });
     }, 1700);
     const pending = timers.current;
     return () => {

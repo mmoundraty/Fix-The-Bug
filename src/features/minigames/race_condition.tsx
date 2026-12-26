@@ -195,7 +195,7 @@ export function RaceConditionGame({ spec, equipment, onProgress, onSolve }: Mini
     if (solved || prefersReducedMotion()) return;
     const el = head.current!;
     const sparks = setInterval(() => {
-      const all = document.hidden ? [] : clashesIn(spec, drawn.current);
+      const all = unseen(el) ? [] : clashesIn(spec, drawn.current);
       const c = all[(Math.random() * all.length) | 0];
       if (!c) return;
       const down = Math.random() < 0.5;
@@ -204,7 +204,7 @@ export function RaceConditionGame({ spec, equipment, onProgress, onSolve }: Mini
     }, 190);
     const run = () => {
       const [c] = clashesIn(spec, starts.current).sort((a, b) => a.from - b.from);
-      if (document.hidden || holding.current || !c) return;
+      if (unseen(el) || holding.current || !c) return;
       const crash = (c.from + c.to) / 2;
       const x = (slot: number, px = 0) => `translateX(calc(${(slot / deadline) * 100}% + ${px}px))`;
       const jam = () => {

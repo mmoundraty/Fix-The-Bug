@@ -1,7 +1,7 @@
 // Everything on the dial that moves by itself: rings with weight, the process trapped inside them, and its escape.
 // Runs on the clock, not on frames, and writes to CSS variables and a canvas only.
 import { away, type InfiniteLoopSpec } from '@/game/puzzles/infinite_loop';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 
 export const BALL = 8;
 /** Half the width of a gap. */
@@ -219,6 +219,7 @@ export function animateDial(spec: InfiniteLoopSpec, view: DialView, state: DialS
   };
 
   const tick = (now: number) => {
+    if (unseen(view.root)) return void (frame = requestAnimationFrame(tick));
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const still = prefersReducedMotion();

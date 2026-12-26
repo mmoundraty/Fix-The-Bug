@@ -2,7 +2,7 @@
 // Runs on the clock, not on frames, and writes to one canvas and a few styles only.
 import type { MemoryLeakSpec } from '@/game/puzzles/memory_leak';
 import { audio, type LoopHandle } from '@/lib/audio';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 
 /** Seconds on the torch until a joint seals by itself. */
 export const HOLD = 1.1;
@@ -233,6 +233,11 @@ export function runPlant(spec: MemoryLeakSpec, p: Plant, view: PlantView, band: 
   };
 
   const tick = (now: number) => {
+    if (unseen(view.canvas)) {
+      hiss.set(0);
+      torch?.set(0);
+      return void (frame = requestAnimationFrame(tick));
+    }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     time += dt;

@@ -6,7 +6,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { CELLS_PER_CHAR, CELLS_PER_LINE, CLEAN_AT, type CorruptionSolution, type CorruptionSpec } from '@/game/puzzles/corruption';
 import { audio, ladder } from '@/lib/audio';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 import { useGame } from '@/stores/game';
 import { CorruptionSurface, toCells } from './corruption-surface';
 import css from './corruption.module.css';
@@ -236,9 +236,9 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       surface.sonar = 1;
       run();
     };
-    // Life signs, and a free hint for anyone hunting the last crumbs. Slow on purpose; nothing runs while hidden.
+    // Life signs, and a free hint for anyone hunting the last crumbs. Slow on purpose; nothing runs while nobody can see it.
     const idle = setInterval(() => {
-      if (document.hidden || solved) return;
+      if (solved || unseen(el)) return;
       if (!prefersReducedMotion()) surface.glimmer(Math.ceil(surface.hp.length / 260));
       if (shown > 0.55 && performance.now() - stuckSince > 9000) {
         stuckSince = performance.now();

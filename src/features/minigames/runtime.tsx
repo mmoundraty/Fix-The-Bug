@@ -69,6 +69,14 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     const el = item.current!;
     const first = wrong[0];
     const beat = solved ? Math.min(150, 800 / steps) : 330;
+    /** Waits, and then goes on waiting for as long as nobody can see the machine. */
+    const rest = async (ms: number) => {
+      await wait(ms);
+      while (live && unseen(el)) {
+        hum.set(0);
+        await wait(300);
+      }
+    };
     const shake = (el: Element | null, px: number, ms: number) =>
       !prefersReducedMotion() && el?.animate([0, -px, px, -px * 0.6, px * 0.4, 0].map((x) => ({ transform: `translate(${x}px,${Math.abs(x) / 3}px)` })), { duration: ms });
     const run = async (round: number) => {
@@ -83,8 +91,8 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
       for (const [i, x] of xs.entries()) {
         await springTo(el, `translate(${x}px,0)`, { ms: beat * 0.62, easing: 'cubic-bezier(.4,0,.3,1)' });
         if (!live) return;
-        heads.current[i]!.animate([{ transform: 'none' }, { transform: 'translateY(22px)', offset: 0.4 }, { transform: 'none' }], { duration: Math.max(140, beat * 0.6), easing: 'ease-in-out' });
-        await wait(beat * 0.2);
+        if (!prefersReducedMotion()) heads.current[i]!.animate([{ transform: 'none' }, { transform: 'translateY(22px)', offset: 0.4 }, { transform: 'none' }], { duration: Math.max(140, beat * 0.6), easing: 'ease-in-out' });
+        await rest(beat * 0.2);
         if (!live) return;
         setStage(i + 1);
         const at = centre(el);
@@ -102,7 +110,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
             smoke(at.x, at.y - 10, again ? 3 : 7);
             const cart = centre(carts.current[i]!);
             smoke(cart.x, cart.y - 24, again ? 2 : 5);
-            await wait(260);
+            await rest(260);
             if (!live) return;
           }
           await springTo(el, `translate(${x + 26}px,120px) rotate(64deg)`, { ms: 300, easing: 'cubic-bezier(.5,0,.9,.6)' });
@@ -110,7 +118,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
         }
         audio.sfx(solved ? 'test_pass' : 'slide', solved ? { pitch: i * 2 } : { gain: 0.3, pitch: i * 2 });
         fx.burst(at.x, at.y - 24, { count: 4, colors: ['#e8ebf5', '#aab4cf'], speed: 90, size: 4, life: 0.3 });
-        await wait(beat * 0.18);
+        await rest(beat * 0.18);
         if (!live) return;
       }
       // Off the belt, in an arc, onto the picture of what was ordered, which is drawn at another scale.
@@ -131,10 +139,9 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     };
     void (async () => {
       for (let n = 0; live; n++) {
-        while (document.hidden && live) await wait(300);
-        if (live) await run(n);
+        await run(n);
         if (solved) break;
-        await wait(260);
+        await rest(260);
       }
       hum.stop();
     })();
