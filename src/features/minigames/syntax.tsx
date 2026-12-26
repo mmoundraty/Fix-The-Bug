@@ -8,6 +8,7 @@ import type { SyntaxSolution, SyntaxSpec } from '@/game/puzzles/syntax';
 import { audio } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { meantForOthers } from '@/lib/keys';
 import type { MinigameProps } from './types';
 
 const NAMES: Record<string, string> = {
@@ -28,27 +29,32 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
     const ready = Math.min(EFFECTS.assist[equipment.refactor_tool]!, gaps.length - 1);
     return gaps.map((g, k) => (k < ready ? free.splice(free.findIndex((f) => f.char === g.char), 1)[0]!.i : null));
   });
+  const root = useRef<HTMLDivElement>(null);
   const slots = useRef<(HTMLElement | null)[]>([]);
   const keys = useRef<(HTMLElement | null)[]>([]);
-  const busy = useRef(false);
+  /** Counts keycaps still on their way, unlike `filled`. Hands go by this, so nobody waits for one to land. */
+  const taken = useRef(filled);
+  const flying = useRef(0);
   const reach = EFFECTS.syntaxSnap[equipment.keyboard]! * EFFECTS.magnet[equipment.mouse]!;
-  const open = gaps.flatMap((g, k) => (filled[k] === null ? [{ ...g, k }] : []));
+  const free = () => gaps.flatMap((g, k) => (taken.current[k] === null ? [{ ...g, k }] : []));
   const sound = () => audio.sfx('type', { variant: equipment.keyboard });
 
   const land = (k: number, i: number, el: HTMLElement) => {
-    busy.current = true;
+    // Typed in while the mouse was still carrying it there.
+    if (taken.current[k] !== null || taken.current.includes(i)) return void springTo(el, 'translate(0,0)', { ms: 200 });
+    taken.current = taken.current.with(k, i);
+    flying.current++;
     const home = center(el);
     const now = new DOMMatrix(getComputedStyle(el).transform);
     const goal = center(slots.current[k]!);
     audio.sfx('snap');
     void springTo(el, `translate(${now.e + goal.x - home.x}px,${now.f + goal.y - home.y}px) scale(0.45)`, { ms: 130, easing: 'cubic-bezier(.3,0,.4,1)' }).then(() => {
-      busy.current = false;
+      flying.current--;
       fx.burst(goal.x, goal.y, { count: 12, speed: 150, size: 4 });
-      const next = filled.map((v, at) => (at === k ? i : v));
-      setFilled(next);
-      const done = next.filter((v) => v !== null).length;
+      setFilled((now) => now.with(k, i));
+      const done = gaps.length - free().length - flying.current;
       onProgress(done / gaps.length);
-      if (done === gaps.length) onSolve(next.map((at) => tray[at!]!));
+      if (done === gaps.length) onSolve(taken.current.map((at) => tray[at!]!));
     });
   };
   const refuse = (el: HTMLElement, slot?: HTMLElement | null) => {
@@ -58,12 +64,12 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (busy.current) return;
+    if (e.button > 0 || taken.current.includes(i)) return;
     const el = e.currentTarget;
     for (const a of el.getAnimations()) a.cancel();
     el.style.transform = '';
     const home = center(el);
-    const targets = open.map((g) => ({ ...center(slots.current[g.k]!), k: g.k, char: g.char }));
+    const targets = free().map((g) => ({ ...center(slots.current[g.k]!), k: g.k, char: g.char }));
     let near: (typeof targets)[number] | null = null;
     el.dataset.held = '';
     audio.sfx('grab');
@@ -84,30 +90,31 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
       },
       onEnd({ dx, dy }, cancelled) {
         delete el.dataset.held;
-        const hit = cancelled ? null : nearest(home.x + dx, home.y + dy, targets, reach);
+        const tap = Math.hypot(dx, dy) < 6;
+        // Strong magnets reach the tray. A tap then means the gap that wants this one, not the nearest.
+        const hit = cancelled ? null : nearest(home.x + dx, home.y + dy, tap ? targets.filter((t) => t.char === tray[i]) : targets, reach);
         mark(null);
         if (hit && hit.char === tray[i]) return land(hit.k, i, el);
         if (hit) return refuse(el, slots.current[hit.k]);
         audio.sfx('drop');
         void springTo(el, 'translate(0,0)', { ms: 200 });
         // A plain click shows where it wants to go.
-        if (Math.hypot(dx, dy) < 6) for (const t of targets) slots.current[t.k]?.animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 260 });
+        if (tap) for (const t of targets) slots.current[t.k]?.animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 260 });
       },
     });
   };
 
-  const place = (char: string) => {
-    if (busy.current) return;
-    const i = tray.findIndex((c, at) => c === char && !filled.includes(at));
+  /** Puts a character into the first gap that wants it, or into the one that was asked for. */
+  const place = (char: string, into = free().find((g) => g.char === char)?.k) => {
+    const i = tray.findIndex((c, at) => c === char && !taken.current.includes(at));
     const el = keys.current[i];
     if (!el) return;
     sound();
-    const gap = open.find((g) => g.char === char);
-    if (gap) land(gap.k, i, el);
-    else refuse(el);
+    if (into === undefined) refuse(el);
+    else land(into, i, el);
   };
   const typed = useEffectEvent((e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.length !== 1 || (e.target as Element).closest?.('input,textarea,[role=dialog]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.length !== 1 || meantForOthers(e, root.current)) return;
     if (tray.includes(e.key)) {
       e.preventDefault();
       place(e.key);
@@ -119,7 +126,7 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
   }, []);
 
   return (
-    <div>
+    <div ref={root}>
       <div className={css.lines}>
         {lines.map((text, l) => {
           const k = gaps.findIndex((g) => g.line === l);
@@ -141,7 +148,7 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
                       data-char={gap.char}
                       data-open={at === null ? '' : undefined}
                       data-landed={at !== null ? '' : undefined}
-                      onClick={() => at === null && equipment.keyboard >= 3 && place(gap.char)}
+                      onClick={() => at === null && equipment.keyboard >= 3 && place(gap.char, k)}
                     >
                       {at === null ? '' : tray[at]}
                     </span>
@@ -163,7 +170,7 @@ export function SyntaxGame({ spec, equipment, onProgress, onSolve }: MinigamePro
             aria-label={`Place ${NAMES[char] ?? char}`}
             data-key={char}
             data-used={filled.includes(i) ? '' : undefined}
-            data-lit={equipment.keyboard >= 2 && open.some((g) => g.char === char) ? '' : undefined}
+            data-lit={equipment.keyboard >= 2 && gaps.some((g, k) => g.char === char && filled[k] === null) ? '' : undefined}
             onPointerDown={(e) => onPointerDown(e, i)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), place(char))}
           >

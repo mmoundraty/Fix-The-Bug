@@ -53,3 +53,17 @@ for (const type of BUG_TYPES) {
     await context.close();
   });
 }
+
+async function lab(page: Page, query: string) {
+  await page.goto(`/lab/minigames?${query}`);
+  await page.locator('[data-lab]').waitFor();
+  await page.waitForTimeout(600);
+}
+
+test('syntax keeps up with fast typing', async ({ page }) => {
+  await lab(page, 'type=syntax&d=5&seed=3');
+  const missing = await page.locator('[data-target="syntax-slot"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.char!));
+  expect(missing.length).toBeGreaterThan(1);
+  for (const key of missing) await page.keyboard.press(key);
+  await expect(page.locator('[data-verdict]')).toContainText(' valid');
+});
