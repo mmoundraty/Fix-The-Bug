@@ -4,7 +4,7 @@ import { Icon } from '@/components/icons';
 import syntax from '@/features/debugging/editor.module.css';
 import { EFFECTS } from '@/game/config/equipment';
 import { away, condition, infinite_loop, inOrder, turn, type InfiniteLoopSolution, type InfiniteLoopSpec, type LoopRing } from '@/game/puzzles/infinite_loop';
-import { audio, type LoopHandle } from '@/lib/audio';
+import { audio } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { meantForOthers } from '@/lib/keys';
@@ -13,6 +13,7 @@ import { animateDial, dialSize, MARGIN, SLOT, type DialState } from './infinite_
 import { Clamp, ringPath, rust, Side, spoke, Top } from './infinite_loop-shapes';
 import css from './infinite_loop.module.css';
 import type { MinigameProps } from './types';
+import { useHum } from './use-hum';
 
 const CAPS = ['#f3eddd', '#eae3d2', '#ddd5c1', '#cfc6b0'];
 const NAMES: Record<LoopRing['part'], string> = { start: 'the start value', test: 'the comparison', limit: 'the limit', step: 'the step' };
@@ -40,7 +41,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
   const [stacked, setStacked] = useState(compact);
   const state = useRef<DialState & { solved: boolean }>({ at, lean: rings.map(() => 0), held: rings.map(() => false), solved: false });
   const dial = useRef<ReturnType<typeof animateDial>>(null);
-  const hum = useRef<LoopHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const goal = useRef<HTMLButtonElement>(null);
@@ -56,6 +56,8 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
   /** The ring in the hand, and whatever it drags along. */
   const moves = held === null ? [] : turn(spec, rings.map(() => 0), held, 1);
 
+  // A program that never stops running. The silence afterwards is half the relief.
+  useHum(root, solved ? 0 : 0.2);
   useLayoutEffect(() => {
     const motion = animateDial(
       spec,
@@ -77,9 +79,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
       },
     );
     dial.current = motion;
-    // A program that never stops running. The silence afterwards is half the relief.
-    const running = (hum.current = audio.loop('run'));
-    running.set(0.2);
     const observer = new ResizeObserver(() => {
       const narrow = root.current!.clientWidth < STACK_BELOW;
       setStacked(narrow);
@@ -90,7 +89,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     return () => {
       observer.disconnect();
       motion.stop();
-      running.stop();
     };
   }, [spec, rings, links]);
 
@@ -111,7 +109,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     setSolved(true);
     setHeld(null);
     setPicked(null);
-    hum.current?.stop();
     dial.current?.escape();
     onSolve(s.at.map((notch) => ((notch % notches) + notches) % notches));
     return true;

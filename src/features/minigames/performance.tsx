@@ -3,12 +3,13 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { helped, lacking, type PerformanceSolution, type PerformanceSpec, SEATS, throughput } from '@/game/puzzles/performance';
-import { audio, type LoopHandle } from '@/lib/audio';
+import { audio } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { nudge } from '@/lib/motion';
 import { type Line, lineSize, runFlow } from './performance-flow';
 import type { MinigameProps } from './types';
+import { useHum } from './use-hum';
 import css from './performance.module.css';
 
 /** Where workers without a job wait. */
@@ -57,7 +58,6 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
   const carried = useRef<HTMLDivElement>(null);
   const bodies = useRef<(HTMLDivElement | null)[]>([]);
   const flow = useRef<ReturnType<typeof runFlow>>(null);
-  const hum = useRef<LoopHandle>(null);
   const g = lineSize(width || 700, stages.length);
   const pool = sum(spec.crew);
   const spare = pool - sum(crew) - (hand === null ? 0 : 1);
@@ -66,11 +66,7 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => setWidth(root.current!.clientWidth - 16));
     observer.observe(root.current!);
-    const running = (hum.current = audio.loop('run'));
-    return () => {
-      observer.disconnect();
-      running.stop();
-    };
+    return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
     if (!width) return;
@@ -81,9 +77,9 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
   useLayoutEffect(() => {
     if (!width) return;
     flow.current?.crew(crew);
-    // A line at full speed purrs. A jammed one labours.
-    if (!solved) hum.current?.set(0.12 + 0.3 * Math.min(1, pace / target));
-  }, [crew, width, pace, target, solved]);
+  }, [crew, width]);
+  // A line at full speed purrs. A jammed one labours.
+  useHum(root, solved ? 0 : 0.12 + 0.3 * Math.min(1, pace / target));
 
   const node = (to: number) => (to === BENCH ? bench.current! : bodies.current[to]!);
   /** The peg where the next worker of a stage goes. */
@@ -110,7 +106,6 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     onProgress(Math.max(0, all - lacking(spec, next)) / all);
     if (throughput(spec, next) < target) return;
     setSolved(true);
-    hum.current?.stop();
     flow.current?.relief();
     for (const i of stages.keys()) {
       setTimeout(() => {
