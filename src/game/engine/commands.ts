@@ -11,11 +11,11 @@ import { COSMETICS, OFFICE_TIERS } from '../config/office';
 import { puzzleFor } from '../puzzles';
 import { int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
-import { agentPower, canAttempt, cancelJob, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
+import { agentPower, canAttempt, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
 import { type Emit, addXp, challengeReward, checkAchievements, count, deliver, earn, fixBug } from './rewards';
 import type { Command } from './schema';
-import { activeContracts, contractSlots, endContract, fillBoard, hotfixEnds, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, offers, openBugs, roll, startContract } from './world';
 
 type Run<T extends Command['type']> = (world: World, ctx: Ctx, command: Extract<Command, { type: T }>, emit: Emit) => void;
 

@@ -24,6 +24,7 @@ export function weekKey(now: number): string {
 export const activeContracts = (w: World) => w.contracts.filter((c) => c.status === 'active');
 export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offered');
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;
+export const tokenCap = (w: Pick<World, 'equipment'>) => EFFECTS.tokenCap[w.equipment.server]!;
 export const openBugs = (c: Contract) => c.bugs.filter((b) => b.status === 'open');
 /** When a call on offer, or one already taken, runs out. */
 export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.takenAt + ECONOMY.claimMs);
@@ -129,7 +130,7 @@ export function endContract(world: World, contract: Contract, status: 'completed
   world.contracts.splice(world.contracts.indexOf(contract), 1);
   world.ended.contracts.push(contract);
   for (const agent of world.agents) if (agent.contractId === contract.id) agent.contractId = null;
-  for (const job of world.jobs.filter((j) => j.contractId === contract.id)) endJob(world, job, 'cancelled', at);
+  for (const job of world.jobs.filter((j) => j.contractId === contract.id)) cancelJob(world, job, at);
 }
 
 export function endJob(world: World, job: Job, status: 'done' | 'failed' | 'cancelled', at: number): void {
@@ -137,6 +138,15 @@ export function endJob(world: World, job: Job, status: 'done' | 'failed' | 'canc
   job.resolvedAt = at;
   world.jobs.splice(world.jobs.indexOf(job), 1);
   world.ended.jobs.push(job);
+}
+
+export function cancelJob(world: World, job: Job, at: number): void {
+  if (job.status === 'active') {
+    // Work already done used its tokens; the rest comes back.
+    const left = Math.max(0, Math.min(1, (job.endsAt - at) / Math.max(1, job.endsAt - job.startedAt)));
+    world.player.tokens = Math.min(tokenCap(world), world.player.tokens + job.tokens * left);
+  }
+  endJob(world, job, 'cancelled', at);
 }
 
 const DAILY_SLOT = 99;

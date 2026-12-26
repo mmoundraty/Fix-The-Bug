@@ -8,7 +8,7 @@ import { FEATURES } from '../config/levels';
 import { chance, createRng, float, hashSeed, int, weighted } from '../rng';
 import type { Agent, AwayReport, Bug, Contract, Ctx, GameEvent, Job, JobKind, World } from '../types';
 import { type Emit, addXp, checkAchievements, count, deliver, earn, fixBug, refreshChallenges } from './rewards';
-import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, offers, openBugs, roll, startContract, tokenCap } from './world';
 
 const working = (type: AgentType) => (w: Pick<World, 'agents'>) => w.agents.some((a) => a.type === type && !a.paused);
 export const hasOrchestrator = working('orchestrator');
@@ -71,16 +71,6 @@ export function planJob(agent: Agent, power: AgentPower, task: Task) {
 }
 
 export const openReviews = (w: World) => w.jobs.filter((j) => j.status === 'review');
-const tokenCap = (w: World) => EFFECTS.tokenCap[w.equipment.server]!;
-
-export function cancelJob(world: World, job: Job, at: number): void {
-  if (job.status === 'active') {
-    // Work already done used its tokens; the rest comes back.
-    const left = Math.max(0, Math.min(1, (job.endsAt - at) / Math.max(1, job.endsAt - job.startedAt)));
-    world.player.tokens = Math.min(tokenCap(world), world.player.tokens + job.tokens * left);
-  }
-  endJob(world, job, 'cancelled', at);
-}
 
 /** What is waiting on one contract. Listed once per step, because a big team on a long night asks thousands of times. */
 interface Work {

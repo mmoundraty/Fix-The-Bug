@@ -233,6 +233,18 @@ describe('agents', () => {
     expect(t.world.player.tokens).toBeGreaterThan(spent);
     expect(t.world.jobs.some((j) => j.id === job.id)).toBe(false);
   });
+  it('give back the tokens of unfinished work when its contract leaves the desk', () => {
+    const t = team();
+    hire(t, 'senior');
+    const { contractId } = t.world.jobs[0]!;
+    // Nobody starts anything new, so what comes back can be counted.
+    t.world.agents[0]!.paused = true;
+    const owed = t.world.jobs.filter((j) => j.contractId === contractId).reduce((sum, j) => sum + j.tokens, 0);
+    const before = t.world.player.tokens;
+    t.do({ type: 'abandon', contractId });
+    expect(t.world.jobs.some((j) => j.contractId === contractId)).toBe(false);
+    expect(t.world.player.tokens).toBeCloseTo(before + owed);
+  });
   it('stop when tokens run out and resume when they return', () => {
     const t = team();
     t.world.player.tokens = 0;
