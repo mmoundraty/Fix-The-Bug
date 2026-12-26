@@ -378,8 +378,9 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 export function execute(world: World, ctx: Ctx, command: Command): GameEvent[] {
   const events: GameEvent[] = [];
   const emit: Emit = (event) => events.push(event);
+  const wasAway = ctx.now - world.player.settledAt >= ECONOMY.offlineAfterMs;
   settle(world, ctx, emit);
-  refreshHotfix(world, ctx, events.some((e) => e.type === 'away'), emit);
+  refreshHotfix(world, ctx, wasAway, emit);
   (COMMANDS[command.type] as Run<Command['type']>)(world, ctx, command as never, emit);
   dispatch(world, ctx, emit);
   checkAchievements(world, ctx, emit);

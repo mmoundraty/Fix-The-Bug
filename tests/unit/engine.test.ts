@@ -325,6 +325,34 @@ describe('agents', () => {
   });
 });
 
+describe('hotfix calls', () => {
+  it('come, can be taken, and pay once', () => {
+    const t = new Table(5).promote(30);
+    t.world.player.nextHotfixAt = t.now;
+    t.do({ type: 'sync' });
+    const { id, type, key, seed, difficulty } = t.world.player.hotfix!;
+    const answer = { type: 'fix_hotfix', id, solution: puzzleFor(type).solve(specFor({ key, kind: 'standard' }, { type, seed, difficulty })) } as const;
+    expect(code(() => t.do(answer))).toBe('stale'); // nobody has picked up yet
+    t.do({ type: 'take_hotfix', id });
+    t.wait(30_000);
+    const before = t.world.player.money;
+    t.do(answer);
+    const paid = t.world.player.money - before;
+    expect(paid).toBeGreaterThan(0);
+    t.do(answer);
+    expect(t.world.player.money).toBe(before + paid);
+    expect(t.world.player.stats.hotfixes).toBe(1);
+  });
+  it('leave people alone who have only just come back, with or without a team', () => {
+    const t = new Table(5).promote(30);
+    expect(t.world.agents).toHaveLength(0);
+    t.world.player.nextHotfixAt = t.now + 60_000;
+    t.wait(3 * 3_600_000).do({ type: 'sync' });
+    expect(t.world.player.hotfix).toBeNull();
+    expect(t.world.player.nextHotfixAt).toBeGreaterThan(t.now);
+  });
+});
+
 it('weeks follow ISO rules', () => {
   expect(weekKey(Date.UTC(2026, 11, 25))).toBe('2026-W52');
   expect(weekKey(Date.UTC(2027, 0, 1))).toBe('2026-W53');
