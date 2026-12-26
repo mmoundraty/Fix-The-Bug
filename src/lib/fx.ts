@@ -36,9 +36,15 @@ export function resize(): void {
 }
 
 function tick(now: number) {
+  // The canvas can be taken away while something is still in the air.
+  if (!canvas || !ctx) {
+    live = [];
+    frame = 0;
+    return;
+  }
   const dt = Math.min(0.04, (now - last) / 1000);
   last = now;
-  ctx!.clearRect(0, 0, canvas!.width, canvas!.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   live = live.filter((p) => {
     p.age += dt;
     if (p.age >= p.life) {
@@ -67,9 +73,9 @@ function tick(now: number) {
     ctx!.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.ceil(s), Math.ceil(s));
     return true;
   });
-  ctx!.globalAlpha = 1;
+  ctx.globalAlpha = 1;
   frame = live.length ? requestAnimationFrame(tick) : 0;
-  if (!frame) ctx!.clearRect(0, 0, canvas!.width, canvas!.height);
+  if (!frame) ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 function add(p: Particle) {
   if (!ctx || live.length >= MAX) return;
