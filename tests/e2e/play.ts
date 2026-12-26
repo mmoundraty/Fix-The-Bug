@@ -27,6 +27,15 @@ export async function snapshot(page: Page): Promise<Snapshot> {
   return ((await response.json()) as { snapshot: Snapshot }).snapshot;
 }
 
+export const isKnown = async (page: Page) => (await page.context().cookies()).some((c) => c.name === 'ftb_session');
+/** A newcomer does not exist on the server before their first touch, so there is nobody to ask about until then. */
+async function arrive(page: Page): Promise<void> {
+  if (await isKnown(page)) return;
+  await page.locator('[data-bug]').first().waitFor();
+  await page.mouse.click(5, 5);
+  await expect.poll(() => isKnown(page)).toBe(true);
+}
+
 /** Repairs the open bug, or opens the next one. Returns the kind that was repaired. */
 async function step(page: Page): Promise<string | null> {
   const open = page.locator('[data-bug][data-state="open"]').first();
@@ -49,6 +58,7 @@ async function step(page: Page): Promise<string | null> {
 /** Plays the contract on screen from wherever it is to the receipt. Returns the kinds of bugs repaired by hand. */
 export async function playContract(page: Page): Promise<string[]> {
   const fixed: string[] = [];
+  await arrive(page);
   for (let i = 0; i < 90; i++) {
     if (await page.locator('[data-target="next-contract"]').count()) return fixed;
     const done = await step(page);

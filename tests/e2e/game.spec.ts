@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fillGaps, scrub } from './driver';
-import { complaints, playContract, snapshot, stage } from './play';
+import { complaints, isKnown, playContract, snapshot, stage } from './play';
 
 test('a newcomer ships, upgrades, saves, and finds it all on another computer', async ({ page, browser }) => {
   const errors = complaints(page);
@@ -44,6 +44,20 @@ test('a newcomer ships, upgrades, saves, and finds it all on another computer', 
   expect((await snapshot(other)).player.id).toBe(snap.player.id);
   await elsewhere.close();
   expect(errors).toEqual([]);
+});
+
+test('looking leaves nothing on the server, the first touch does', async ({ page }) => {
+  const calls: string[] = [];
+  page.on('request', (r) => r.url().includes('/api/') && calls.push(r.postData() ?? r.url()));
+  await page.goto('/');
+  await expect(page.locator('[data-bug][data-state="open"]')).toHaveCount(1);
+  await page.waitForTimeout(1000);
+  expect(calls).toEqual([]);
+  expect(await isKnown(page)).toBe(false);
+  await page.mouse.click(5, 5);
+  await expect.poll(() => isKnown(page)).toBe(true);
+  // The bug that was already open is the player's from here on.
+  await expect.poll(() => calls.some((c) => c.includes('"claim"'))).toBe(true);
 });
 
 test('three contracts in a row from a fresh start', async ({ page }) => {

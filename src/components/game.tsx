@@ -15,7 +15,7 @@ import { contractSlots } from '@/game/engine/world';
 import type { Contract, GameEvent, Snapshot } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { attachFx, resize } from '@/lib/fx';
-import { type Account, activeContracts, begin, closeBug, connect, currentContract, goTo, hydrate, onEvents, openContract, openOverlay, send, shownHealth, useGame } from '@/stores/game';
+import { type Account, activeContracts, closeBug, connect, currentContract, goTo, hydrate, onEvents, openContract, openOverlay, send, shownHealth, touch, useGame } from '@/stores/game';
 import css from './game.module.css';
 import { Nav, TopBar } from './hud';
 import { Icon } from './icons';
@@ -97,10 +97,11 @@ function useUpkeep() {
     // The first touch wakes the sound and creates the player; until then nothing is sent or stored.
     const wake = () => {
       audio.unlock();
-      void begin().catch(() => {});
+      touch();
     };
-    window.addEventListener('pointerdown', wake, { capture: true });
-    window.addEventListener('keydown', wake, { capture: true });
+    // Screen readers and voice control only click.
+    const touches = ['pointerdown', 'keydown', 'click'];
+    for (const type of touches) window.addEventListener(type, wake, { capture: true });
     // Keys tick softly as the mouse runs over them.
     let over: Element | null = null;
     const hover = (e: PointerEvent) => {
@@ -119,8 +120,7 @@ function useUpkeep() {
       stops.forEach((stop) => stop());
       clearInterval(clarity);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointerdown', wake, { capture: true });
-      window.removeEventListener('keydown', wake, { capture: true });
+      for (const type of touches) window.removeEventListener(type, wake, { capture: true });
       window.removeEventListener('pointerover', hover);
     };
   }, []);

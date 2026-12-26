@@ -144,11 +144,20 @@ async function request<T>(url: string, body: unknown): Promise<T> {
   }
 }
 
+let arrive!: () => void;
+const arrived = new Promise<void>((resolve) => (arrive = resolve));
+/** Somebody is really here. Until then a newcomer is only looking, and nothing about them is sent or stored. */
+export function touch(): void {
+  arrive();
+  void begin().catch(() => {});
+}
+
 let beginning: Promise<void> | null = null;
-/** Makes sure there is a player on the server. A first visit only does this once the player touches something. */
-export function begin(): Promise<void> {
+/** Makes sure there is a player on the server. Commands wait for this, so on a first visit they wait for the first touch. */
+function begin(): Promise<void> {
   if (get().live) return Promise.resolve();
   return (beginning ??= (async () => {
+    await arrived;
     const { account } = await request<{ account: Account }>('/api/auth', { type: 'guest' });
     set({ account });
     accept(await request<CommandResult>('/api/game', { type: 'sync' }));
