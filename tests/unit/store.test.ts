@@ -97,4 +97,26 @@ describe('talking to the server', () => {
     await pass(30_000);
     expect(sent).toContain('sync');
   });
+
+  it('waits for a call to run out instead of asking all the time', async () => {
+    const { store, table, sent, pass } = await veteran(20);
+    table.world.player.nextHotfixAt = table.now;
+    void store.send({ type: 'sync' }, { quiet: true });
+    await pass(100);
+    const call = store.useGame.getState().snap.player.hotfix!;
+    expect(call).not.toBeNull();
+    sent.length = 0;
+    // On offer: the usual check-in every 25 seconds.
+    await pass(60_000);
+    expect(sent.length).toBeLessThanOrEqual(3);
+    // Taken: still nothing to hurry for.
+    void store.send({ type: 'take_hotfix', id: call.id });
+    await pass(100);
+    sent.length = 0;
+    await pass(60_000);
+    expect(sent.length).toBeLessThanOrEqual(3);
+    // Nobody fixed it: it is gone soon after it ran out.
+    await pass(125_000);
+    expect(store.useGame.getState().snap.player.hotfix).toBeNull();
+  });
 });

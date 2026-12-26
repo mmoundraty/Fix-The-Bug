@@ -15,7 +15,7 @@ import { agentPower, canAttempt, cancelJob, dispatch, reviewPatch, runTests, set
 import { specFor } from './project';
 import { type Emit, addXp, challengeReward, checkAchievements, count, deliver, earn, fixBug } from './rewards';
 import type { Command } from './schema';
-import { activeContracts, contractSlots, endContract, fillBoard, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, contractSlots, endContract, fillBoard, hotfixEnds, offers, openBugs, roll, startContract } from './world';
 
 type Run<T extends Command['type']> = (world: World, ctx: Ctx, command: Extract<Command, { type: T }>, emit: Emit) => void;
 
@@ -83,8 +83,7 @@ function scheduleHotfix(world: World, ctx: Ctx, soon = false): void {
 function refreshHotfix(world: World, ctx: Ctx, wasAway: boolean, emit: Emit): void {
   const { player } = world;
   if (player.level < FEATURES.hotfix) return;
-  const current = player.hotfix;
-  if (current && ctx.now > (current.takenAt === null ? current.expiresAt : current.takenAt + ECONOMY.claimMs)) {
+  if (player.hotfix && ctx.now > hotfixEnds(player.hotfix)) {
     player.hotfix = null;
     scheduleHotfix(world, ctx);
   }

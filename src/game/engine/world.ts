@@ -5,7 +5,7 @@ import { EFFECTS, EQUIPMENT_KEYS } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { DEFAULT_COSMETICS } from '../config/office';
 import { type Rng, chance, createRng, float, hashSeed, int, pick, weighted } from '../rng';
-import type { Contract, ContractKind, Ctx, Job, Stats, World } from '../types';
+import type { Contract, ContractKind, Ctx, Hotfix, Job, Stats, World } from '../types';
 import { planProject } from './project';
 
 /** A fresh, reproducible random stream for one decision. */
@@ -25,6 +25,8 @@ export const activeContracts = (w: World) => w.contracts.filter((c) => c.status 
 export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offered');
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;
 export const openBugs = (c: Contract) => c.bugs.filter((b) => b.status === 'open');
+/** When a call on offer, or one already taken, runs out. */
+export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.takenAt + ECONOMY.claimMs);
 export const hasHidden = (c: Contract) => c.bugs.some((b) => b.status === 'hidden');
 
 /** Untouched projects still show a little life, so the meter always has somewhere to climb from. */

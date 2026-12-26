@@ -6,7 +6,7 @@ import { ECONOMY } from '@/game/config/economy';
 import { EFFECTS } from '@/game/config/equipment';
 import type { Command } from '@/game/engine/schema';
 import { toSnapshot } from '@/game/engine/snapshot';
-import { contractHealth, newWorld } from '@/game/engine/world';
+import { contractHealth, hotfixEnds, newWorld } from '@/game/engine/world';
 import type { Bug, Contract, GameEvent, Snapshot } from '@/game/types';
 import type { IconName } from '@/components/icons';
 
@@ -227,11 +227,12 @@ function syncIn(ms: number): void {
   if (typeof document === 'undefined' || document.hidden) return;
   timer = setTimeout(() => void send({ type: 'sync' }, { quiet: true }), ms);
 }
-/** Next check-in: when the soonest agent job should be done, otherwise every 25 seconds. */
+/** Next check-in: when the soonest agent job should be done or a call comes or goes, otherwise every 25 seconds. */
 function scheduleSync(): void {
   const now = serverNow();
   const { jobs, player } = get().snap;
-  const soonest = Math.min(...jobs.filter((j) => j.status === 'active').map((j) => j.endsAt), player.nextHotfixAt ?? Infinity, now + IDLE_MS);
+  const call = player.hotfix ? hotfixEnds(player.hotfix) : (player.nextHotfixAt ?? Infinity);
+  const soonest = Math.min(...jobs.filter((j) => j.status === 'active').map((j) => j.endsAt), call, now + IDLE_MS);
   syncIn(Math.max(1200, soonest - now + 150));
 }
 
