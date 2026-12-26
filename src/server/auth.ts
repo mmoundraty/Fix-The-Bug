@@ -120,10 +120,19 @@ export async function signUp(email: string, password: string): Promise<{ confirm
     await mirror(data.user.id, confirmed ? email : null, !confirmed);
     return { confirmEmail: !confirmed };
   }
-  if (await db.user.findUnique({ where: { email } })) return authFailed('That email could not be used. Try signing in instead.');
+  const refuseTaken = async () => {
+    if (await db.user.findUnique({ where: { email } })) authFailed('That email could not be used. Try signing in instead.');
+  };
+  await refuseTaken();
   const data = { email, passwordHash: await hashPassword(password), isGuest: false };
-  if (account) await db.user.update({ where: { id: account.userId }, data });
-  else await openSession((await db.user.create({ data })).id);
+  try {
+    if (account) await db.user.update({ where: { id: account.userId }, data });
+    else await openSession((await db.user.create({ data })).id);
+  } catch (error) {
+    // Two people asking at once: the unique email let only one of them have it.
+    await refuseTaken();
+    throw error;
+  }
   return { confirmEmail: false };
 }
 

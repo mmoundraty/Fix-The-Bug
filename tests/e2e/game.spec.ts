@@ -198,6 +198,14 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 7
   });
 }
 
+test('one email belongs to one player, even when several ask for it at once', async ({ playwright }) => {
+  const email = `race-${Date.now()}@example.com`;
+  const people = await Promise.all([1, 2, 3].map(() => playwright.request.newContext({ baseURL: process.env.BASE_URL })));
+  const answers = await Promise.all(people.map((p) => p.post('/api/auth', { data: { type: 'sign_up', email, password: 'correct horse battery' } })));
+  expect(answers.map((a) => a.status()).sort()).toEqual([200, 409, 409]);
+  await Promise.all(people.map((p) => p.dispose()));
+});
+
 test('strangers see no workbench data and get no session from bad requests', async ({ request }) => {
   expect((await request.post('/api/game', { data: { type: 'sync' } })).status()).toBe(401);
   expect((await request.post('/api/game', { data: { type: 'give_money', amount: 1 } })).status()).toBe(422);
