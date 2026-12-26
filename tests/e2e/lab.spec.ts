@@ -60,6 +60,25 @@ async function lab(page: Page, query: string) {
   await page.waitForTimeout(600);
 }
 
+test('corruption by keyboard alone', async ({ page }) => {
+  await lab(page, 'type=corruption&d=1&seed=1');
+  const dirt = page.locator('[data-target="corruption"]');
+  const { width, height } = (await dirt.boundingBox())!;
+  const press = async (key: string, ms: number) => {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+  };
+  await dirt.focus();
+  // Along the lines like a lawn mower, down and up again, until it is clean.
+  const rows = Math.round(height / 24);
+  for (let i = 0; i < 60 && (await dirt.count()) && !(await dirt.getAttribute('data-solved')); i++) {
+    await press(i % 2 ? 'ArrowLeft' : 'ArrowRight', width / 0.65 + 30);
+    await press(Math.floor(i / rows) % 2 ? 'ArrowUp' : 'ArrowDown', 40);
+  }
+  await expect(page.locator('[data-verdict]')).toContainText(' valid');
+});
+
 test('syntax keeps up with fast typing', async ({ page }) => {
   await lab(page, 'type=syntax&d=5&seed=3');
   const missing = await page.locator('[data-target="syntax-slot"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.char!));

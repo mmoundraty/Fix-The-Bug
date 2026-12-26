@@ -31,6 +31,7 @@
   transition: opacity 90ms;
 }
 .surface:hover .tool,
+.surface:focus-visible .tool,
 .surface[data-scrubbing] .tool {
   opacity: 1;
 }

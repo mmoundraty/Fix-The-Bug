@@ -109,7 +109,7 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
         <Icon name={fixed ? 'check' : `bug_${type}`} size={16} />
       </button>
       {type === 'corruption' && playing ? (
-        <div className={css.lines}>{game}</div>
+        <div className={css.lines} onKeyDownCapture={(e) => e.key.startsWith('Arrow') && take()}>{game}</div>
       ) : type === 'syntax' && playing && (open || outro) ? (
         game
       ) : (

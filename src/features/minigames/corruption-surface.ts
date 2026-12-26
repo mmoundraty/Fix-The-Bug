@@ -83,7 +83,6 @@ export class CorruptionSurface {
     if (this.cellsLeft === 0) return 1;
     return 1 - (0.75 * this.cellsLeft) / this.cells - (0.25 * Math.max(0, this.left)) / this.total;
   }
-  has = (x: number, y: number) => x >= 0 && y >= 0 && x < this.cols && y < this.rows && this.hp[(y | 0) * this.cols + (x | 0)]! > 0;
 
   private damage(i: number, amount: number, popped: number[]): void {
     const was = this.hp[i]!;
@@ -145,16 +144,16 @@ export class CorruptionSurface {
     return popped;
   }
 
-  /** Lines that just became clean enough. Each is reported once and sheds what is left of it. */
-  finishedLines(fromX: number): number[] {
-    const out: number[] = [];
+  /** Lines that just became clean enough shed what is left of them. Returns how many, each counted once. */
+  finishLines(fromX: number): number {
+    let finished = 0;
     this.lineLeft.forEach((left, l) => {
       if (this.lineDone[l] || left / this.lineTotal[l]! > LINE_CLEAN) return;
       this.lineDone[l] = 1;
-      out.push(l);
+      finished++;
       this.shed(l * CELLS_PER_LINE, (l + 1) * CELLS_PER_LINE, fromX, 0.1);
     });
-    return out;
+    return finished;
   }
   /** Lets every remaining cell between two rows fall, rippling outwards from a column. */
   shed(row0: number, row1: number, fromX: number, spread = 0.28, fromY?: number): void {
