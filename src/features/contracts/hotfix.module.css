@@ -56,6 +56,7 @@
   place-items: center;
   padding: 1rem;
   background: rgb(6 8 14 / 0.86);
+  outline: none;
   animation: dim 160ms ease-out;
 }
 @keyframes dim {
@@ -68,7 +69,6 @@
   max-height: 100%;
   border-top: 5px solid var(--color-err);
   background: var(--color-bay);
-  outline: none;
   animation: drop 260ms var(--ease-snap);
 }
 @keyframes drop {

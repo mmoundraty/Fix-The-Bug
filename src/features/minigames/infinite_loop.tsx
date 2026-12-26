@@ -7,6 +7,7 @@ import { away, condition, infinite_loop, inOrder, turn, type InfiniteLoopSolutio
 import { audio, type LoopHandle } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { meantForOthers } from '@/lib/keys';
 import { prefersReducedMotion } from '@/lib/motion';
 import { animateDial, dialSize, MARGIN, SLOT, type DialState } from './infinite_loop-dial';
 import { Clamp, ringPath, rust, Side, spoke, Top } from './infinite_loop-shapes';
@@ -164,7 +165,7 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
   };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || state.current.solved || (e.target as Element).closest?.('input,textarea,[role=dialog]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state.current.solved || meantForOthers(e, root.current)) return;
     const way = { ArrowRight: 1 as const, ArrowLeft: -1 as const }[e.key];
     const hop = { ArrowUp: 1, ArrowDown: -1 }[e.key];
     if (!way && !hop) return;

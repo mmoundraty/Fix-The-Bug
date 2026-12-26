@@ -5,6 +5,7 @@ import { BUGS } from '@/game/config/bugs';
 import { EFFECTS } from '@/game/config/equipment';
 import type { Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
+import { meantForOthers } from '@/lib/keys';
 import { isFixed, onEvents, send, useGame } from '@/stores/game';
 import { goToBug, nextBug, remaining } from './flow';
 import css from './rail.module.css';
@@ -66,7 +67,7 @@ export function TestRail({ contract, onDeliver }: { contract: Contract; onDelive
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat || (e.target as Element).closest('button,input,a,[role=dialog]')) return;
+      if (e.key !== 'Enter' || e.repeat || (e.target as Element).closest?.('button,a') || meantForOthers(e)) return;
       e.preventDefault();
       press();
     };

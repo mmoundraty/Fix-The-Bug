@@ -67,7 +67,7 @@ export function Game({ initial, account }: { initial: Snapshot | null; account: 
     <div className={css.game}>
       <TopBar />
       <div className={css.screen}>
-        <div className="h-full min-h-0" inert={overlay !== null || shipped !== null}>
+        <div className="h-full min-h-0" inert={overlay !== null || shipped !== null || urgent !== null}>
           {working ? <Workspace contract={contract} onDeliver={deliver} /> : <OfficeScreen />}
         </div>
         {overlay === 'contracts' && <ContractBoard />}

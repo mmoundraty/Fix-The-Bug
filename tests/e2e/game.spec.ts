@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Snapshot } from '../../src/game/types';
 import { fillGaps, scrub } from './driver';
 import { complaints, isKnown, playContract, snapshot, stage } from './play';
 
@@ -163,6 +164,34 @@ test('an urgent job waits under whatever covers it, and an ignored call stays ig
   await pager.getByRole('button', { name: 'Ignore' }).click();
   await visitShop();
   await expect(pager).toBeHidden();
+});
+
+test('keys go to the job on top, not to the work behind it', async ({ page, context }) => {
+  await stage(context, 'level=30', 'hotfix=1', 'agents=0');
+  // Which kind of bug comes in is luck. This one is played with the arrow keys.
+  await page.route('**/api/game', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { snapshot?: Snapshot };
+    if (json.snapshot?.player.hotfix) json.snapshot.player.hotfix.type = 'infinite_loop';
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/');
+  const behind = page.locator('[data-bug][data-state="open"]');
+  await expect(behind).toHaveCount(1);
+  await page.getByLabel('Hotfix request').getByRole('button', { name: 'Fix it' }).click();
+  const job = page.getByRole('dialog', { name: /^Hotfix for/ });
+  const rings = () => job.locator('[aria-valuenow]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-valuenow')).join());
+  await job.locator('[aria-valuenow]').first().waitFor();
+  const before = await rings();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(rings).not.toBe(before);
+
+  await page.locator('[data-nav="shop"]:visible').click();
+  await page.keyboard.press('Escape');
+  await expect(job).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(job).toHaveCount(0);
+  await expect(behind).toHaveCount(1);
 });
 
 test('two tabs share one company', async ({ context }) => {

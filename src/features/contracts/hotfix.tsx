@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { OUTRO_MS } from '@/features/minigames/types';
 import { Bench } from '@/features/debugging/bench';
 import { BUGS } from '@/game/config/bugs';
@@ -9,6 +9,7 @@ import { specFor } from '@/game/engine/project';
 import type { Hotfix as Call } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { money } from '@/lib/format';
+import { meantForOthers } from '@/lib/keys';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { useNow } from '@/lib/use-now';
 import { onEvents, send, serverNow, toast, useGame } from '@/stores/game';
@@ -49,9 +50,20 @@ function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: 
   const equipment = useGame((s) => s.snap.equipment);
   const compact = useMedia(COMPACT);
   const [solved, setSolved] = useState(false);
-  const el = useRef<HTMLElement>(null);
+  const el = useRef<HTMLDivElement>(null);
   const spec = useMemo(() => specFor({ key: call.key, kind: 'standard' }, call), [call]);
-  useEffect(() => el.current?.focus(), []);
+  // Listens before the page does, wherever the focus is: Escape puts down this job, not the bug behind it.
+  const leave = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || meantForOthers(e, el.current)) return;
+    e.stopPropagation();
+    onDone();
+  });
+  useEffect(() => {
+    if (covered) return;
+    el.current?.focus();
+    window.addEventListener('keydown', leave, true);
+    return () => window.removeEventListener('keydown', leave, true);
+  }, [covered]);
   const onSolve = (solution: unknown) => {
     setSolved(true);
     audio.sfx('part_clean');
@@ -63,8 +75,8 @@ function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: 
     void Promise.all([paid, new Promise((r) => setTimeout(r, OUTRO_MS + 500))]).then(onDone);
   };
   return (
-    <div className={css.room} style={{ visibility: covered ? 'hidden' : undefined }}>
-      <section ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.job} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onDone())}>
+    <div ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.room} style={{ visibility: covered ? 'hidden' : undefined }}>
+      <section className={css.job}>
         <header>
           <h2 className="hud">{CONTRACTS[call.key].name}{solved ? ' is back up' : ' is down'}</h2>
           <strong className="hud">{money(call.pay)}</strong>
