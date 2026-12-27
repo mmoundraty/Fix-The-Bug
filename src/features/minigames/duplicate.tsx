@@ -170,6 +170,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
     // Between its neighbours it can only slide; the further out it is, the freer it moves.
     const pose = (dx: number, dy: number) => ({ x: dx, y: dy * Math.min(1, 0.2 + Math.abs(dx) / 220), tilt: clamp(dx * 0.03, 8) * roll });
     startDrag(e, {
+      still: true,
       onMove({ dx, dy }) {
         const { x, y, tilt } = pose(dx, dy);
         twin.style.transform = `translate(${x}px,${y}px) rotate(${tilt}deg)`;

@@ -156,7 +156,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const all = spots();
     const mine = all[answer[i]!]!;
     const others = all.filter((s) => s !== mine);
-    const grip = { x: e.clientX - box.left - c.at.x, y: e.clientY - box.top - c.at.y };
+    const start = { ...c.at };
     let marked: Element | null | undefined;
     let ticks = 0;
     const mark = (next?: Element | null) => {
@@ -166,9 +166,9 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
       marked = next;
     };
     const lift = e.pointerType === 'touch' ? LIFT : 0;
-    const tip = ({ x, y, dx, dy }: DragState) => ({
-      x: Math.max(20, Math.min(box.width - 20, x - box.left - grip.x)),
-      y: Math.max(20, Math.min(box.height - 20, y - box.top - grip.y - lift * Math.min(1, Math.hypot(dx, dy) / 30))),
+    const tip = ({ dx, dy }: DragState) => ({
+      x: Math.max(20, Math.min(box.width - 20, start.x + dx)),
+      y: Math.max(20, Math.min(box.height - 20, start.y + dy - lift * Math.min(1, Math.hypot(dx, dy) / 30))),
     });
     c.onArrive = undefined;
     c.held = true;

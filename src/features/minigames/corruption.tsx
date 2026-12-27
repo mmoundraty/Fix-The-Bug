@@ -6,6 +6,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { COSMETICS, type Cosmetic } from '@/game/config/office';
 import { CELLS_PER_CHAR, CELLS_PER_LINE, CLEAN_AT, type CorruptionSolution, type CorruptionSpec } from '@/game/puzzles/corruption';
 import { audio, ladder } from '@/lib/audio';
+import { creep } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { prefersReducedMotion, unseen } from '@/lib/motion';
 import { useGame } from '@/stores/game';
@@ -55,8 +56,9 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
     const at = { x: 0, y: 0 };
     const from = { x: 0, y: 0 };
     let speed = 0;
-    /** The pointer in the window. The code can scroll away underneath it. */
+    /** The pointer in the window, and where it came down. The code can scroll away underneath it. */
     const hand = { x: 0, y: 0, id: -1 };
+    let pressed = 0;
     /** Arrow keys that are down, and where each one pushes the tool. */
     const keys = new Map<string, readonly [number, number]>();
 
@@ -119,7 +121,10 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (keys.size) steer(dt);
-      else if (down) follow();
+      else if (down) {
+        creep(el, hand.y, pressed, dt * 1000);
+        follow();
+      }
       const { head, brush, compact } = settings.current;
       // Fingers hide what they touch, so small screens get a slightly bigger head.
       const grow = compact ? 1.3 : 1;
@@ -193,6 +198,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       if (e.button > 0 || solved || down) return;
       e.preventDefault();
       Object.assign(hand, { x: e.clientX, y: e.clientY, id: e.pointerId });
+      pressed = e.clientY;
       follow();
       el.setPointerCapture(e.pointerId);
       press();

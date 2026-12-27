@@ -141,6 +141,7 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     audio.sfx('grab');
     dial.current?.wake();
     startDrag(e, {
+      still: true,
       onMove(p) {
         if (s.solved) return;
         const now = Math.atan2(p.y - cy, p.x - cx);

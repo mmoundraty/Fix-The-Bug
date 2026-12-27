@@ -169,13 +169,13 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
         clearTimeout(still);
         still = setTimeout(() => el.style.setProperty('--tilt', '0deg'), 60);
       },
-      onEnd({ dx, dy, vx, vy, tap }, cancelled) {
+      onEnd({ dx, dy, scrolled, vx, vy, tap }, cancelled) {
         clearTimeout(still);
         el.style.setProperty('--tilt', '0deg');
         delete el.dataset.held;
         mark(null);
         const c = cancelled || tap ? null : heading(home.x + dx, home.y + dy, vx, vy);
-        if (c !== null) return send(i, c, el, home);
+        if (c !== null) return send(i, c, el, { x: home.x, y: home.y - scrolled });
         audio.sfx('drop');
         void springTo(el, 'none', { ms: 200 });
         // A plain tap points at the places it could go.

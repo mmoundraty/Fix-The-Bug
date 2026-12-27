@@ -31,10 +31,42 @@ async function touchInstead(page: Page) {
   };
 }
 
-async function solveAll(page: Page, type: (typeof BUG_TYPES)[number], levels: number[]) {
+/** Like that, but seen through a pane lower than the puzzle: the finger only takes hold of what is in sight, and carries it to the edge until the rest shows up. */
+async function throughPane(page: Page) {
+  await touchInstead(page);
+  const { move, down, up } = page.mouse;
+  const pane = page.locator('[data-single]');
+  const look = () => pane.evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, scrolled: el.scrollTop }));
+  let at = { x: 0, y: 0 };
+  let held = false;
+  page.mouse.move = async (x, y, options) => {
+    if (!held) return void (at = { x, y });
+    for (;;) {
+      const { top, bottom, scrolled } = await look();
+      const goal = y - scrolled;
+      await move(x, goal < top ? top - 20 : goal > bottom ? bottom + 20 : goal, options);
+      await page.waitForTimeout(16);
+      if (goal >= top && goal <= bottom && scrolled === (await look()).scrolled) return;
+    }
+  };
+  page.mouse.down = async () => {
+    await pane.evaluate((el, y) => el.scrollTo({ top: y - el.getBoundingClientRect().top - el.clientHeight / 2, behavior: 'instant' }), at.y);
+    await move(at.x, at.y - (await look()).scrolled);
+    await down();
+    held = true;
+  };
+  page.mouse.up = async () => {
+    held = false;
+    await up();
+    // The solvers measure with the pane at its top.
+    await pane.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+  };
+}
+
+async function solveAll(page: Page, type: (typeof BUG_TYPES)[number], levels: number[], more = '') {
   const errors = complaints(page);
   for (const d of levels) {
-    await page.goto(`/lab/minigames?type=${type}&d=${d}&seed=${d + 3}`);
+    await page.goto(`/lab/minigames?type=${type}&d=${d}&seed=${d + 3}${more}`);
     const root = page.locator('[data-lab]');
     await root.waitFor();
     await page.waitForTimeout(600);
@@ -56,6 +88,15 @@ for (const type of BUG_TYPES) {
     await context.close();
   });
 }
+// The four in which a hand has the longest way to go. Held sideways, a phone shows less than half of them.
+for (const type of ['broken_function', 'data_mismatch', 'dependency', 'security'] as const)
+  test(`${type} by touch through a pane lower than the puzzle`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 540, height: 900 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await throughPane(page);
+    await solveAll(page, type, [5], '&room=190');
+    await context.close();
+  });
 
 async function lab(page: Page, query: string) {
   await page.goto(`/lab/minigames?${query}`);
