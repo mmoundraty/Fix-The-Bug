@@ -9,7 +9,8 @@ import { ROOT, usesLocalDb } from './env';
 const LOCK = path.join(ROOT, '.data', 'browser.lock');
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const answers = () => fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2500) }).then(() => true, () => false);
+/** Something else may live at this address, too. */
+const answers = () => fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2500) }).then(async (r) => (await r.json()).ok === true).catch(() => false);
 const alive = (pid: number) => {
   try {
     return process.kill(pid, 0);
