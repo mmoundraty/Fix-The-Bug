@@ -38,6 +38,15 @@ export async function readBody<T extends z.ZodType>(request: Request, schema: T)
   return parsed.success ? parsed.data : fail(422, 'invalid', 'Unexpected request.');
 }
 
+/**
+ * The database or the sign-in service was out of reach, or hung up halfway. Every command can be repeated without harm, and
+ * after a 503 the page does so by itself. The words come from Prisma, PostgreSQL, its driver and Supabase; the outage test
+ * cuts connections at random to see that none is missing.
+ */
+const OUTAGE =
+  /P1001|P1008|P1017|P2028|P2037|DatabaseNotReachable|ConnectionClosed|SocketTimeout|TooManyConnections|terminating connection|database system is|Connection terminated|connection error|closed the connection|trying to connect|AuthRetryableFetchError/;
+const isOutage = (error: unknown) => error instanceof Error && OUTAGE.test(`${error.name} ${'code' in error ? error.code : ''} ${error.message}`);
+
 /** Refused commands become readable errors; anything unexpected is logged and hidden. */
 export async function handle(work: () => Promise<Response>): Promise<Response> {
   try {
@@ -45,6 +54,7 @@ export async function handle(work: () => Promise<Response>): Promise<Response> {
   } catch (error) {
     if (error instanceof GameError) return fail(STATUS[error.code], error.code, error.message, error.retryMs);
     console.error('[server]', error);
+    if (isOutage(error)) return fail(503, 'server', 'We cannot reach your company right now. Your progress is safe.');
     return fail(500, 'server', 'Something broke on our side. Your progress is safe.');
   }
 }
