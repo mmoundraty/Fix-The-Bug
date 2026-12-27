@@ -156,6 +156,8 @@ export async function signUp(email: string, password: string): Promise<{ confirm
     passTrouble(error);
     if (error || !data.user) return authFailed('That email could not be used. Try signing in instead.');
     const confirmed = Boolean(data.user.email_confirmed_at);
+    // The token in the browser still says "guest" and would for up to an hour.
+    if (account && confirmed) await auth.refreshSession();
     await mirror(data.user.id, !confirmed);
     return { confirmEmail: !confirmed };
   }

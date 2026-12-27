@@ -86,6 +86,14 @@ it('the session cookie is out of reach for scripts and for plain http', async ()
   expect(jar.current.options).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
 });
 
+it('a guest who signs up is no guest any more', async () => {
+  await startGuest();
+  const { userId } = (await currentAccount())!;
+  const email = `${randomUUID()}@example.com`;
+  expect(await signUp(email, 'correct horse')).toEqual({ confirmEmail: false });
+  expect(await currentAccount()).toEqual({ userId, email, isGuest: false });
+});
+
 it('signing out works in this browser even if the service does not', async () => {
   await startGuest();
   service.logout = () => reply(500, { message: 'unexpected' });
