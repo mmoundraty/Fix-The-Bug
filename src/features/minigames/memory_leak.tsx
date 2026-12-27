@@ -36,6 +36,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
   const readout = useRef<HTMLSpanElement>(null);
   const pipes = useRef<SVGSVGElement>(null);
   const els = useRef<(SVGGElement | null)[]>([]);
+  /** How many fingers are on each joint. */
+  const fingers = useRef<Record<number, number>>({});
   const plant = useRef<ReturnType<typeof runPlant>>(null);
   const p = plantSize(narrow);
   const band = 1 - BAND * EFFECTS.magnet[equipment.mouse]!;
@@ -113,7 +115,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
                 aria-label={`${state === 'leaking' ? 'Leaking joint, hold to seal' : state === 'sealed' ? 'Sealed joint' : 'Sound joint'}, between ${tanks[pair[0]]!.name} and ${tanks[pair[1]]!.name}`}
                 onPointerDown={(e) => {
                   if (e.button > 0) return;
-                  startDrag(e, { onEnd: () => release(j) });
+                  fingers.current[j] = (fingers.current[j] ?? 0) + 1;
+                  startDrag(e, { onEnd: () => --fingers.current[j]! || release(j) });
                   hold(j);
                 }}
                 onContextMenu={(e) => e.preventDefault()}

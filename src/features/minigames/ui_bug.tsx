@@ -178,8 +178,9 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     });
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>, i: number) => {
-    if (act !== 'broken' || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.currentTarget;
+    // What the mouse holds would count twice.
+    if (act !== 'broken' || e.ctrlKey || e.metaKey || e.altKey || 'held' in el.dataset) return;
     if (e.key === 'Enter' || e.key === ' ') {
       const { x, y } = center(el);
       e.preventDefault();

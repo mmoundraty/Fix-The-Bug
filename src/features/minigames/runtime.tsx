@@ -207,6 +207,8 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
   const grab = (e: React.PointerEvent<HTMLButtonElement>, place: number) => {
     if (e.button > 0 || busy.current.has(place) || solved) return;
     const el = e.currentTarget;
+    // A second finger on the same cartridge would swap it back.
+    if (e.button > 0 || busy.current.has(place) || solved || 'held' in el.dataset) return;
     const home = center(homes.current[place]!);
     const inside = place < steps;
     const kind = socketOf(places[place]!);
@@ -222,6 +224,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     };
     for (const a of el.getAnimations()) a.cancel();
     setHeld(place);
+    el.dataset.held = '';
     audio.sfx('grab');
     startDrag(e, {
       onMove({ dx, dy }) {
@@ -230,10 +233,13 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
         const pull = at && fits(at.k) ? 0.35 : 0;
         el.style.transform = `translate(${dx + (at ? (at.x - home.x - dx) * pull : 0)}px,${dy + (at ? (at.y - 22 - home.y - dy) * pull : 0)}px) rotate(${Math.max(-7, Math.min(7, dx * 0.03))}deg)`;
       },
-      onEnd({ tap: still }, cancelled) {
+      onEnd({ tap: still }, lost) {
         const hit = near;
         mark(null);
         setHeld(null);
+        delete el.dataset.held;
+        // Another finger may have finished the machine meanwhile.
+        const cancelled = lost || !faults(spec, newest.current.slice(0, steps)).length;
         if (!cancelled && still) {
           el.style.transform = '';
           return tap(place);

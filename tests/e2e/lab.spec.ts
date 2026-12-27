@@ -3,6 +3,7 @@ import { BUG_TYPES } from '../../src/game/config/bugs';
 import { CONTRACTS } from '../../src/game/config/contracts';
 import { puzzleFor } from '../../src/game/puzzles';
 import type { DataMismatchSpec } from '../../src/game/puzzles/data_mismatch';
+import type { RuntimeSpec } from '../../src/game/puzzles/runtime';
 import type { SecuritySpec } from '../../src/game/puzzles/security';
 import { createRng } from '../../src/game/rng';
 import { middle } from './driver';
@@ -150,6 +151,33 @@ test('two hands do not get in each other’s way', async ({ browser }) => {
   await touch('touchEnd', right);
   await expect(page.locator('[data-joint][data-held]')).toHaveCount(0);
 
+  // Two thumbs on one joint: it is let go when the last one leaves.
+  await lab(page, 'type=memory_leak&d=1&seed=1');
+  const thumb = { ...left, x: left.x + 8, id: 2 };
+  await touch('touchStart', left);
+  await touch('touchStart', left, thumb);
+  await touch('touchEnd', left);
+  await expect(page.locator('[data-joint][data-held]')).toHaveCount(1);
+  await touch('touchEnd', thumb);
+  await expect(page.locator('[data-joint][data-held]')).toHaveCount(0);
+
+  // Two fingers carry one cartridge: it goes in once, and does not come out again with the second.
+  await lab(page, 'type=runtime&d=1&seed=2');
+  const runtime = puzzleFor('runtime');
+  const machine = runtime.generate(createRng(2), 1, CONTRACTS.todo.words) as RuntimeSpec;
+  const wanted = runtime.solve(machine) as number[];
+  const step = wanted.findIndex((id, i) => machine.machine[i] !== id);
+  const [from, to] = [await middle(page.locator(`[data-part="${wanted[step]}"]`)), await middle(page.locator(`[data-place="${step}"]`))];
+  const carry = (share: number) => [1, 2].map((id) => ({ x: from.x + id * 6 - 9 + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, id }));
+  await touch('touchStart', carry(0)[0]!);
+  await touch('touchStart', ...carry(0));
+  for (const share of [0.25, 0.5, 0.75, 1]) await touch('touchMove', ...carry(share));
+  await touch('touchEnd', carry(1)[0]!);
+  await expect(page.locator('[data-verdict]')).toContainText(' valid');
+  await touch('touchEnd', carry(1)[1]!);
+  await page.waitForTimeout(900);
+  await expect(page.locator(`[data-place="${step}"]`)).toHaveAttribute('data-part', String(wanted[step]));
+
   await lab(page, 'type=corruption&d=2&seed=1');
   const b = (await page.locator('[data-target="corruption"]').boundingBox())!;
   const brush = () => page.locator('[data-target="corruption"] > div').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
@@ -217,6 +245,28 @@ test('a chip that is held and also called by its key is filed once', async ({ pa
     await page.waitForTimeout(300);
   }
   await expect(page.locator('[data-verdict]')).toContainText(' valid');
+});
+
+test('a piece that is held and also moved by a key is fitted once', async ({ page }) => {
+  await lab(page, 'type=ui_bug&d=2&seed=5');
+  const piece = page.locator('[data-piece][data-loose]').first();
+  const loose = await page.locator('[data-piece][data-loose]').count();
+  const verdict = page.locator('[data-verdict]');
+  const off = await piece.evaluate((el) => (({ e, f }) => ({ x: e, y: f }))(new DOMMatrix(getComputedStyle(el).transform)));
+  const at = await middle(piece);
+  await piece.focus();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  // One arrow key short of its outline.
+  await page.mouse.move(at.x - off.x + 46, at.y - off.y, { steps: 8 });
+  await page.waitForTimeout(100);
+  const before = await verdict.textContent();
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(400);
+  await expect(verdict).toHaveText(before!);
+  await page.mouse.move(at.x - off.x, at.y - off.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-piece][data-loose]')).toHaveCount(loose - 1);
 });
 
 test('the page can scroll under a hand in mid-stroke', async ({ page }) => {
