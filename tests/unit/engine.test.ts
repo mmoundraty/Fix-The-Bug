@@ -64,6 +64,16 @@ describe('cheating and repeated requests', () => {
     expect(t.world.player.money).toBe(0);
     expect(code(repair(solution))).toBe('accepted');
   });
+  it('repairs still count after the clock was set back', () => {
+    const t = new Table();
+    const [contract] = t.active as [Contract];
+    t.fix(contract, contract.bugs[0]!);
+    const next = contract.bugs[1]!;
+    t.do({ type: 'claim', contractId: contract.id, bugId: next.id });
+    t.wait(-3_600_000);
+    t.do({ type: 'repair', contractId: contract.id, bugId: next.id, solution: puzzleFor(next.type).solve(specFor(contract, next)) });
+    expect(t.world.player.stats.handFixes).toBe(2);
+  });
   it('takes as long for many bugs held at once as for one after the other', () => {
     const t = new Table(3).promote(40);
     t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });

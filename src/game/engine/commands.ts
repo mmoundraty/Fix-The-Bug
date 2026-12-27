@@ -52,7 +52,9 @@ function checkAnswer(world: World, ctx: Ctx, source: { contract: Pick<Contract, 
   const puzzle = puzzleFor(source.type);
   const spec = specFor(source.contract, source);
   // Two hands do one thing at a time: having several open at once saves nothing.
-  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - Math.max(startedAt, world.player.lastFixAt ?? 0));
+  // A time still to come was written before the clock was set back. It says nothing.
+  const since = Math.max(...[startedAt, world.player.lastFixAt ?? 0].map((at) => (at > ctx.now ? 0 : at)));
+  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - since);
   if (wait > 0) refuse('too_fast', 'That was faster than humanly possible.', Math.ceil(wait));
   const parsed = puzzle.solution.safeParse(solution);
   if (!parsed.success || !puzzle.validate(spec, parsed.data)) refuse('invalid', 'That repair does not hold.');
