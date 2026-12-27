@@ -280,6 +280,14 @@ describe('agents', () => {
     expect(t.world.jobs.some((j) => j.contractId === contractId)).toBe(false);
     expect(t.world.player.tokens).toBeCloseTo(before + owed);
   });
+  it('leave a bug alone for a while once they were told to stop', () => {
+    const t = team();
+    const id = hire(t, 'senior');
+    const { bugId, id: jobId } = t.world.jobs[0]!;
+    t.do({ type: 'cancel_job', jobId });
+    expect(t.world.jobs.filter((j) => j.agentId === id)).toHaveLength(2); // on to something else
+    expect(t.world.jobs.some((j) => j.bugId === bugId)).toBe(false);
+  });
   it('take turns when compute is short, and calls do not upset the order', () => {
     for (const seed of [1, 3]) {
       const t = new Table(seed);

@@ -71,7 +71,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
               {j.status === 'active' && <Meter value={jobProgress(j, now)} label="Progress" color="var(--color-ai)" className="mt-1.5" />}
             </span>
             {j.status === 'active' && <time>{duration(Math.max(0, j.endsAt - now))}</time>}
-            {j.status === 'active' && <button type="button" className="keycap keycap-dark keycap-sm" onClick={() => void send({ type: 'cancel_job', jobId: j.id })}>Stop</button>}
+            {j.status === 'active' && j.bugId && <button type="button" className="keycap keycap-dark keycap-sm" onClick={() => void send({ type: 'cancel_job', jobId: j.id })}>Stop</button>}
           </div>
         ))}
         <div className={css.where} role="group" aria-label="Works on">

@@ -315,7 +315,11 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
   cancel_job(world, ctx, { jobId }) {
     const job = world.jobs.find((j) => j.id === jobId);
-    if (job) cancelJob(world, job, ctx.now);
+    if (!job) return;
+    cancelJob(world, job, ctx.now);
+    // Left alone for a while, or the same agent would start on it again within this very command.
+    const bug = world.contracts.flatMap((c) => c.bugs).find((b) => b.id === job.bugId);
+    if (bug) bug.claimedAt = ctx.now;
   },
 
   pause_agent(world, ctx, { agentId, paused }) {
