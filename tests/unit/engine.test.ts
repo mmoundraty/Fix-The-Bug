@@ -374,6 +374,18 @@ describe('agents', () => {
       expect(short[key] / whole[key], key).toBeLessThan(2);
     }
   });
+  it('contracts taken overnight keep their time bonus', () => {
+    const t = team();
+    t.world.equipment.pipeline = 2;
+    t.world.player.autoApprove = true;
+    for (const type of ['senior', 'senior', 'performance', 'tester'] as const) hire(t, type);
+    const left = t.now;
+    t.wait(12 * 3_600_000).do({ type: 'sync' });
+    const taken = t.active.filter((c) => c.acceptedAt! > left);
+    expect(taken.length).toBeGreaterThan(0);
+    // Two hours at half speed are one hour for the company.
+    for (const c of taken) expect(t.now - c.acceptedAt!).toBeLessThanOrEqual(3_600_000);
+  });
   it('trouble is bounded: every contract still gets finished', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const t = new Table(seed).promote(30);

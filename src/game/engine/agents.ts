@@ -396,6 +396,7 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
   // The company's clock ran for `until - from`; line running jobs up with the real clock again.
   const shift = ctx.now - until;
   for (const job of world.jobs) (job.startedAt += shift), (job.endsAt += shift);
+  for (const contract of activeContracts(world)) if (contract.acceptedAt! > from) contract.acceptedAt! += shift;
   player.tokens = Math.min(tokenCap(world), player.tokens + (shift / 60_000) * EFFECTS.tokensPerMinute[world.equipment.server]!);
   player.combo = 0;
   report.agents = [...crew.values()].map((m) => m.row).filter((a) => a.fixed || a.trouble);
