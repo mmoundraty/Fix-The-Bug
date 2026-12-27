@@ -80,11 +80,15 @@ export async function checkPassword(password: string, stored: string): Promise<b
 let decoy: Promise<string> | undefined;
 
 const sessionEnd = () => new Date(Date.now() + SESSION_DAYS * 86_400_000);
+/** Signs this browser in. Whatever session it had before ends, but not until the new one exists. */
 async function openSession(userId: string): Promise<void> {
+  const jar = await cookies();
+  const old = jar.get(COOKIE)?.value;
   const token = randomBytes(32).toString('base64url');
   const expiresAt = sessionEnd();
   await db.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
-  (await cookies()).set(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  jar.set(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  if (old) await db.session.deleteMany({ where: { tokenHash: hashToken(old) } });
 }
 /** Whoever keeps playing stays signed in. Only an API call may set the cookie; a page that is being rendered changes nothing. */
 async function renewSession(token: string): Promise<void> {
@@ -183,7 +187,6 @@ export async function signIn(email: string, password: string): Promise<void> {
   const user = await db.user.findUnique({ where: { email } });
   const ok = await checkPassword(password, user?.passwordHash ?? (await (decoy ??= hashPassword(randomBytes(12).toString('hex')))));
   if (!user || !ok) return authFailed('Wrong email or password.');
-  await closeSession();
   await openSession(user.id);
 }
 

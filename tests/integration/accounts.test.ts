@@ -60,4 +60,18 @@ describe('built-in accounts', () => {
     expect(await said(signUp(email, 'correct horse'))).toBe('done');
     expect(await said(signUp(address(), 'correct horse'))).toBe('You are already signed in.');
   });
+
+  it('end the old session when somebody signs in, and only then', async () => {
+    const owner = await guest();
+    const email = address();
+    await signUp(email, 'correct horse');
+    const visitor = await guest();
+    expect(await said(signIn(email, 'wrong password'))).toBe('Wrong email or password.');
+    expect(await visitor.sessions()).toHaveLength(1);
+    await signIn(email, 'correct horse');
+    expect(await visitor.sessions()).toHaveLength(0);
+    expect((await currentAccount())?.userId).toBe(owner.userId);
+    await signOut();
+    expect(await currentAccount()).toBeNull();
+  });
 });
