@@ -524,6 +524,23 @@ test('the keyboard reaches every screen, and escape leaves it', async ({ page, c
   await expect(badge).toBeFocused();
 });
 
+test('a file opened from the desk hands the focus back to the desk', async ({ page, context }) => {
+  await stage(context, 'level=30');
+  // Nobody finishes while this is going on, or the button would be gone.
+  await retell(page, ({ jobs }) => jobs.forEach((j) => (j.endsAt += 3_600_000)));
+  const told = page.waitForResponse('**/api/game');
+  await page.goto('/');
+  await told;
+  const colleague = page.getByLabel('Agents at work').getByRole('button').first();
+  await colleague.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: /'s file$/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(colleague).toBeFocused();
+});
+
 test('sound settings survive a reload, and less motion means less motion', async ({ page, context }) => {
   await stage(context, 'level=8');
   await page.emulateMedia({ reducedMotion: 'reduce' });
