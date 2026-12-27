@@ -18,7 +18,8 @@ npx vitest run --project unit store              # one unit test file
 ## Writing one
 
 - **A bug gets a test that fails without the fix.** For the browser: keep the old build running somewhere and point
-  `BASE_URL` at it, `BASE_URL=http://localhost:3300 npx playwright test game -g "name"`.
+  `BASE_URL` at it, `BASE_URL=http://localhost:3300 DATABASE_URL=<the one that server uses> npx playwright test game -g "name"`.
+  Without `DATABASE_URL` the staged players land in your own development database.
 - `tests/unit/helpers.ts`: `Table`, a player whose clock the test controls. `store.test.ts` has `browser(table)`, the same
   behind the real store, with a network that can be slowed down, cut or lost.
 - `tests/integration`: `cookies.ts` is a browser's cookie jar for the account functions.
@@ -26,7 +27,7 @@ npx vitest run --project unit store              # one unit test file
   `scripts/stage.ts`), `complaints(page)` collects what the browser objects to, `retell` changes what the page is told, for
   tests that need a certain bug.
 - `tests/e2e/solvers`: know the answer and act it out with real pointer input. `/lab/minigames?type=runtime&d=3&seed=7`
-  opens any puzzle by itself; it exists only with `LAB=1`. `&room=190` shows it through a pane that low, as on a phone.
+  opens any puzzle by itself; a production build shows it only with `LAB=1`. `&room=190` shows it through a pane that low, as on a phone.
 - Order and luck: commands are spread over several "servers" in the integration tests, seeds are fixed everywhere.
 
 ## What to run for what

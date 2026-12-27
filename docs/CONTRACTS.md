@@ -1,7 +1,7 @@
 # Contracts
 
 Fifteen products (`src/game/config/contracts.ts`), from a calculator at level 1 to an enterprise system at level 90. Each has
-three clients with their own brief, preview and vocabulary; that vocabulary is used to write the fictional code.
+its own preview and vocabulary, which is used to write the fictional code, and three clients with their own brief.
 
 `planProject(contract)` turns a seed into files, bugs, difficulty and effort. It is a pure function, so an offer stores a seed
 and the plan is recomputed when needed. Every bug's puzzle is generated together with its answer. Unit tests generate projects

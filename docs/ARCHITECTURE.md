@@ -37,6 +37,9 @@ optimistic repair marks           execute(world, ctx, command)
 | `src/features` | Screens and minigames, each with its own CSS module |
 | `src/components` | What several screens share: top bar, icons, keys with a price, sheets |
 | `src/lib` | Sound, particles, dragging, keys, focus, motion. Knows nothing about the game |
+| `src/app` | The page, the API routes, global styles, and `lab`: workbenches for single pieces |
+| `src/game/code` | The fictional code on screen |
+| `prisma`, `public` | [Database](DATABASE.md), recordings |
 | `scripts`, `tests` | See [TESTING](TESTING.md) |
 
 Dependencies point one way: `features` and `components` → `stores` → `game`, and `server` → `game`. `src/game` and `src/lib`
@@ -63,6 +66,7 @@ Refusals are `{ error: { code, message, retryMs? } }`:
 
 | Status | Code | What the page does |
 |---|---|---|
+| 400, 413, 415, 403 | `invalid`, `forbidden` | Never happens to the page itself: broken JSON, more than 32 KB, no JSON, another origin |
 | 401 | `signed_out` | Opens the account screen |
 | 403, 404, 409, 422 | `locked`, `not_found`, `not_allowed`, `cannot_afford`, `stale`, `invalid` | Shows the message, takes back what it showed too early and asks for the truth |
 | 425 | `too_fast` | Sends a repair again after `retryMs`. Shows up in the console as a failed request and is none |
@@ -84,5 +88,7 @@ Refusals are `{ error: { code, message, retryMs? } }`:
   without any scrollbar to tell. The size tests in `game.spec.ts` look inside the sheets for this reason.
 
 Adding a bug type: a puzzle in `src/game/puzzles`, a component in `src/features/minigames`, a solver in `tests/e2e/solvers`
-and a row in `src/game/config/bugs.ts`. Rules are in [BUG_TYPES](BUG_TYPES.md).
+and a row in `src/game/config/bugs.ts`. The compiler asks for the rest: the registries `index.ts` and `index.tsx` beside them and an
+icon in `src/components/icons.tsx`. It does not ask for agents: without the type in some `specialties` or `canFix` in
+`src/game/config/agents.ts`, nobody but the player repairs it. Rules are in [BUG_TYPES](BUG_TYPES.md).
 Adding a command: a shape in `schema.ts`, an entry in `commands.ts`, a test in `tests/unit/engine.test.ts`.
