@@ -21,6 +21,16 @@ export function ContractBoard() {
   const offers = snap.contracts.filter((c) => c.status === 'offered').sort((a, b) => Number(b.kind === 'daily') - Number(a.kind === 'daily') || a.slot - b.slot);
   const slots = contractSlots(snap);
   const free = active.length < slots;
+  /** Offers that carry a stamp but are not on the desk yet. They need their place there, too. */
+  const [taken, setTaken] = useState<readonly string[]>([]);
+  const full = active.length + offers.filter((c) => taken.includes(c.id)).length >= slots;
+  const accept = async (id: string) => {
+    setTaken((all) => [...all, id]);
+    audio.sfx('stamp');
+    // The answer takes this card off the board, so the stamp comes first.
+    if (await send({ type: 'accept', contractId: id }, { after: sleep(420) })) openContract(id);
+    else setTaken((all) => all.filter((other) => other !== id));
+  };
   return (
     <Sheet
       title="Contracts"
@@ -50,14 +60,13 @@ export function ContractBoard() {
         </ul>
       )}
       <ul className={css.offers}>
-        {offers.map((c) => <Offer key={c.id} contract={c} disabled={!free} />)}
+        {offers.map((c) => <Offer key={c.id} contract={c} taken={taken.includes(c.id)} disabled={full} onAccept={() => accept(c.id)} />)}
       </ul>
     </Sheet>
   );
 }
 
-function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }) {
-  const [taken, setTaken] = useState(false);
+function Offer({ contract, taken, disabled, onAccept }: { contract: Contract; taken: boolean; disabled: boolean; onAccept: () => void }) {
   const info = contractInfo(contract);
   const twist = contract.modifier && MODIFIERS[contract.modifier];
   const { types, difficulty } = useMemo(() => {
@@ -67,15 +76,6 @@ function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }
       difficulty: Math.round(plan.bugs.reduce((sum, b) => sum + b.difficulty, 0) / plan.bugs.length),
     };
   }, [contract]);
-  const accept = async () => {
-    if (taken) return;
-    setTaken(true);
-    audio.sfx('stamp');
-    // The answer takes this card off the board, so the stamp comes first.
-    await sleep(420);
-    if (await send({ type: 'accept', contractId: contract.id })) openContract(contract.id);
-    else setTaken(false);
-  };
   return (
     <li className={css.card} data-kind={contract.kind} data-twist={contract.modifier ?? undefined}>
       {(contract.kind === 'daily' || twist) && (
@@ -99,7 +99,7 @@ function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }
           <b>{money(contract.effort * contract.payRate)}</b>
           <span>{Math.round(contract.effort * contract.xpRate)} XP, {contract.rep} rep</span>
         </div>
-        <button type="button" className="keycap keycap-fix" data-target="accept" disabled={disabled || taken} onClick={accept}>Take the job</button>
+        <button type="button" className="keycap keycap-fix" data-target="accept" disabled={disabled || taken} onClick={onAccept}>Take the job</button>
       </footer>
       {taken && <span className={css.stamp}>Accepted</span>}
     </li>

@@ -188,14 +188,14 @@ function receiptAfter(s: GameState, events: readonly GameEvent[]): Receipt | nul
   return { contract, result, levels: events.flatMap((e) => (e.type === 'level_up' ? [e.level] : [])) };
 }
 
-function accept(result: CommandResult): void {
+function accept(result: CommandResult, at = Date.now()): void {
   const before = get().snap;
   const { snapshot, events } = result;
   set((s) => {
     // Server caught up: drop optimistic marks it has confirmed or that belong to finished contracts.
     const open = new Set(snapshot.contracts.flatMap((c) => c.bugs.filter((b) => b.status !== 'fixed').map((b) => bugKey(c, b))));
     const pending = Object.fromEntries(Object.entries(s.pending).filter(([key]) => open.has(key)));
-    const next: Partial<GameState> = { snap: snapshot, live: true, offset: snapshot.now - Date.now(), pending, receipt: receiptAfter(s, events) };
+    const next: Partial<GameState> = { snap: snapshot, live: true, offset: snapshot.now - at, pending, receipt: receiptAfter(s, events) };
     const active = activeContracts({ snap: snapshot });
     // The first answer replaces the opening contract with the server's copy, which has another id.
     const contract = s.live ? active.find((c) => c.id === s.contractId) : active[0];
@@ -214,15 +214,20 @@ let queue: Promise<unknown> = Promise.resolve();
 /** A command, or a function that writes it once everything before it in the queue has been answered. */
 export type Order = Command | ((snap: Snapshot) => Command | null);
 
-/** Queues a command. Resolves with the answer, or null if it was refused (the player has been told why). */
-export function send(order: Order, { quiet = false } = {}): Promise<CommandResult | null> {
+/**
+ * Queues a command. Resolves with the answer, or null if it was refused (the player has been told why).
+ * `after`: the order goes out at once, but its answer is not shown before this. For answers that would wipe an animation off the screen.
+ */
+export function send(order: Order, { quiet = false, after }: { quiet?: boolean; after?: Promise<void> } = {}): Promise<CommandResult | null> {
   const run = queue.then(async () => {
     try {
       await begin();
       const command = typeof order === 'function' ? order(get().snap) : order;
       if (!command) return null;
       const result = await request<CommandResult>('/api/game', command);
-      accept(result);
+      const at = Date.now();
+      await after;
+      accept(result, at);
       return result;
     } catch (error) {
       if (!(error instanceof CommandError)) throw error;
@@ -400,6 +405,8 @@ export async function signOutAndReload(): Promise<void> {
 /** Throws CommandError with a message fit for the form. */
 export async function authenticate(type: 'sign_in' | 'sign_up', email: string, password: string): Promise<{ confirmEmail: boolean }> {
   if (type === 'sign_up') await begin();
+  // The first touch may still be creating a guest. Answered after the sign-in, it would sign this browser in as that guest.
+  else await beginning?.catch(() => {});
   const result = await request<{ account: Account; confirmEmail: boolean }>('/api/auth', { type, email, password });
   if (type === 'sign_in') location.reload();
   else set({ account: result.account });

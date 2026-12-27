@@ -36,8 +36,7 @@ function Patch({ job }: { job: Job }) {
     setVerdict(approve ? 'approve' : 'reject');
     audio.sfx('stamp', { pitch: approve ? 0 : -4 });
     // The answer takes this patch off the pile, so the stamp comes first.
-    await sleep(380);
-    if (!(await send({ type: 'review', jobId: job.id, approve }))) setVerdict(null);
+    if (!(await send({ type: 'review', jobId: job.id, approve }, { after: sleep(380) }))) setVerdict(null);
   };
   return (
     <article className={css.patch} data-verdict={verdict ?? undefined}>

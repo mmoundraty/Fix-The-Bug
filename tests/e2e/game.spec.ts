@@ -248,6 +248,25 @@ test('escape closes the night report, wherever the focus is, and nothing behind 
   await expect(report).toHaveCount(0);
 });
 
+test('orders leave at once, however long their stamp takes', async ({ page, context }) => {
+  await stage(context, 'level=8', 'agents=0');
+  await page.goto('/');
+  await page.locator('[data-nav="contracts"]:visible').click();
+  await page.getByRole('button', { name: 'Drop' }).first().click();
+  await page.getByRole('button', { name: /^Lose/ }).click();
+  const offers = page.locator('[data-target="accept"]');
+  await expect(offers.nth(1)).toBeEnabled();
+  // From here on no animation or pause ever ends.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  const order = page.waitForRequest((r) => !!r.postData()?.includes('"accept"'));
+  await offers.first().click();
+  await order;
+  await expect(page.getByText('Accepted')).toBeVisible();
+  // It was the last free place.
+  await expect(offers.nth(1)).toBeDisabled();
+});
+
 test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page, context }) => {
   await stage(context, 'level=30', 'agents=0');
   await retell(page, (snap) => snap.contracts.forEach((c) => c.bugs.forEach((b) => (b.type = 'infinite_loop'))));
@@ -302,6 +321,20 @@ test('the tests show their result at the end, and the receipt gives way to a scr
   await expect.poll(onTop).toMatch(/delivered$/);
   await page.locator('[data-nav="office"]:visible').click();
   await expect(receipt).toHaveCount(0);
+});
+
+test('a verdict leaves at once, too', async ({ page, context }) => {
+  await stage(context, 'level=30', 'review=1');
+  await page.goto('/');
+  await page.locator('[data-nav="team"]:visible').click();
+  const approve = page.getByLabel('Patches to review').getByRole('button', { name: 'Approve' }).first();
+  await expect(approve).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  const order = page.waitForRequest((r) => !!r.postData()?.includes('"review"'));
+  await approve.click();
+  await order;
+  await expect(page.getByText('Approved', { exact: true })).toBeVisible();
 });
 
 test('asking what is wrong with a patch does not throw it away', async ({ page, context }) => {
