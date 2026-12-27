@@ -3,6 +3,7 @@ import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { CodeLines } from '@/features/debugging/code-lines';
 import { SONAR_EVENT, headsFor, useTool, type Head } from '@/features/debugging/tools';
 import { EFFECTS } from '@/game/config/equipment';
+import { COSMETICS, type Cosmetic } from '@/game/config/office';
 import { CELLS_PER_CHAR, CELLS_PER_LINE, CLEAN_AT, type CorruptionSolution, type CorruptionSpec } from '@/game/puzzles/corruption';
 import { audio, ladder } from '@/lib/audio';
 import { fx } from '@/lib/fx';
@@ -12,13 +13,6 @@ import { CorruptionSurface, toCells } from './corruption-surface';
 import css from './corruption.module.css';
 import type { MinigameProps } from './types';
 
-const TRAILS: Record<string, readonly string[]> = {
-  trail_foam: ['#ffffff', '#bfe9ff', '#8fd0ff'],
-  trail_embers: ['#ffe0a3', '#ffb35c', '#ff7a3d'],
-  trail_petals: ['#fff0f5', '#ffc2d9', '#ff9fc0'],
-  trail_static: ['#52dc8f', '#9d92ff', '#ffd35e', '#58b0ff'],
-  trail_gold: ['#fff6d6', '#ffd35e', '#d99a2b'],
-};
 const PULSE_MS = 480;
 const BLAST = { radius: 92, power: 1.6 };
 /** How fast a held arrow key moves the tool, in px per second. Enough to count as scrubbing at full effort. */
@@ -76,7 +70,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
 
     const puff = (cells: readonly number[], limit: number) => {
       if (!cells.length) return;
-      const trail = TRAILS[useGame.getState().snap.settings.trail] ?? TRAILS.trail_foam!;
+      const { colors: trail = COSMETICS.trail_foam.colors }: Cosmetic = COSMETICS[useGame.getState().snap.settings.trail];
       const stride = Math.max(1, Math.ceil(cells.length / limit));
       for (let k = 0; k < cells.length; k += stride) {
         const i = cells[k]!;

@@ -5,7 +5,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type BrokenFunctionSolution, type BrokenFunctionSpec, broken_function } from '@/game/puzzles/broken_function';
 import { audio, ladder } from '@/lib/audio';
 import { type DragState, nearest, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
 import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import { Cable, CableRig } from './broken_function-cables';
 import css from './broken_function.module.css';
@@ -18,7 +18,6 @@ const CRUST = [
   ['...........#', '.o....oo.o##', '...o########', '.....###o###', '...o.#######', '......oo.###', '..........o#'],
   ['.......o.o##', '....o.######', '.o..o###o###', '......######', '....o##.####', '..o....oo###', '.........###'],
 ].map((rows) => ({ ink: tracePixels(rows, '#'), tone: tracePixels(rows, 'o') }));
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const REACH = 50;
 /** Fingers hide what they hold, so a dragged peg floats this far above them. */
 const LIFT = 24;

@@ -5,7 +5,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type DependencySolution, type DependencySpec, dependency, joints } from '@/game/puzzles/dependency';
 import { audio, ladder } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
 import { nudge, unseen } from '@/lib/motion';
 import css from './dependency.module.css';
 import { Contents, Crumbs, Face, Slot, Tab, jointColors } from './dependency-parts';
@@ -15,7 +15,6 @@ type Seats = readonly (number | null)[];
 const REACH = 58;
 /** A seated package gives way after this many px, so a click does not pull it out. */
 const GRIP = 14;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const SIDES = { open: 'is free', holds: 'fits', wrong: 'does not fit' };
 
 const put = (seats: Seats, i: number, h: number | null): Seats => seats.map((v, at) => (at === h ? i : v === i ? null : v));

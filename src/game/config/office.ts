@@ -26,19 +26,21 @@ export interface Cosmetic {
   /** Price, or null when it is earned through an achievement. */
   cost: number | null;
   level: number;
+  /** What a theme or a trail is made of. */
+  colors?: readonly string[];
 }
 /** Purely visual. None of these change a single number in the game. */
 export const COSMETICS = {
-  theme_midnight: { kind: 'theme', name: 'Midnight', text: 'The house colours.', cost: 0, level: 1 },
-  theme_phosphor: { kind: 'theme', name: 'Phosphor', text: 'Green glass from 1983.', cost: price(5, 3), level: 5 },
-  theme_sherbet: { kind: 'theme', name: 'Sherbet', text: 'Sweet and slightly sour.', cost: price(14, 5), level: 14 },
-  theme_blueprint: { kind: 'theme', name: 'Blueprint', text: 'Drafting-table blue.', cost: price(25, 8), level: 25 },
-  theme_gold: { kind: 'theme', name: 'Gold master', text: 'Earned by reaching level 50.', cost: null, level: 1 },
-  trail_foam: { kind: 'trail', name: 'Foam', text: 'Clean, blue, bubbly.', cost: 0, level: 1 },
-  trail_embers: { kind: 'trail', name: 'Embers', text: 'Burn it off.', cost: price(7, 3), level: 7 },
-  trail_petals: { kind: 'trail', name: 'Petals', text: 'A gentler kind of clean.', cost: price(18, 5), level: 18 },
-  trail_static: { kind: 'trail', name: 'Static', text: 'Earned by scrubbing 200 corrupted blocks.', cost: null, level: 1 },
-  trail_gold: { kind: 'trail', name: 'Gold dust', text: 'Earned by reaching level 100.', cost: null, level: 1 },
+  theme_midnight: { kind: 'theme', name: 'Midnight', text: 'The house colours.', cost: 0, level: 1, colors: ['#0a0d16', '#192035', '#b8a0ff', '#93e2a8'] },
+  theme_phosphor: { kind: 'theme', name: 'Phosphor', text: 'Green glass from 1983.', cost: price(5, 3), level: 5, colors: ['#030a06', '#0b2114', '#6fe08d', '#d6f06a'] },
+  theme_sherbet: { kind: 'theme', name: 'Sherbet', text: 'Sweet and slightly sour.', cost: price(14, 5), level: 14, colors: ['#1b1020', '#38203e', '#ff9fc0', '#ffd98a'] },
+  theme_blueprint: { kind: 'theme', name: 'Blueprint', text: 'Drafting-table blue.', cost: price(25, 8), level: 25, colors: ['#071c3a', '#12396f', '#9cc9ff', '#ffffff'] },
+  theme_gold: { kind: 'theme', name: 'Gold master', text: 'Earned by reaching level 50.', cost: null, level: 1, colors: ['#120e06', '#33270f', '#ffd35e', '#fff2c4'] },
+  trail_foam: { kind: 'trail', name: 'Foam', text: 'Clean, blue, bubbly.', cost: 0, level: 1, colors: ['#ffffff', '#bfe9ff', '#8fd0ff'] },
+  trail_embers: { kind: 'trail', name: 'Embers', text: 'Burn it off.', cost: price(7, 3), level: 7, colors: ['#ffe0a3', '#ffb35c', '#ff7a3d'] },
+  trail_petals: { kind: 'trail', name: 'Petals', text: 'A gentler kind of clean.', cost: price(18, 5), level: 18, colors: ['#fff0f5', '#ffc2d9', '#ff9fc0'] },
+  trail_static: { kind: 'trail', name: 'Static', text: 'Earned by scrubbing 200 corrupted blocks.', cost: null, level: 1, colors: ['#52dc8f', '#9d92ff', '#ffd35e', '#58b0ff'] },
+  trail_gold: { kind: 'trail', name: 'Gold dust', text: 'Earned by reaching level 100.', cost: null, level: 1, colors: ['#fff6d6', '#ffd35e', '#d99a2b'] },
   decor_plant: { kind: 'decor', name: 'Office plant', text: 'Thrives on neglect.', cost: price(3, 2.5), level: 3 },
   decor_rug: { kind: 'decor', name: 'Good rug', text: 'Ties the room together.', cost: price(8, 3), level: 8 },
   decor_arcade: { kind: 'decor', name: 'Arcade cabinet', text: 'For morale. And high scores.', cost: price(20, 6), level: 20 },

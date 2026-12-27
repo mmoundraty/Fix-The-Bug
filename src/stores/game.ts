@@ -392,7 +392,6 @@ export function comboEnds(s: Pick<GameState, 'snap' | 'contractId' | 'openBug'>)
   return (s.snap.player.lastFixAt ?? 0) + comboWindow(s.snap, inHand?.type ?? null);
 }
 export const comboNow = (s: Pick<GameState, 'snap' | 'contractId' | 'openBug'>, now = serverNow()) => (s.snap.player.combo > 1 && now < comboEnds(s) ? s.snap.player.combo : 0);
-export const comboPay = ({ snap }: Pick<GameState, 'snap'>, combo: number) => Math.min(EFFECTS.comboCap[snap.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, combo - 1));
 
 export async function signOutAndReload(): Promise<void> {
   await request('/api/auth', { type: 'sign_out' });

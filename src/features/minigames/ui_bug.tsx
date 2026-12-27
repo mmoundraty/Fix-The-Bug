@@ -5,7 +5,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { GRID, jobs, PAINTS, type UiBugSolution, type UiBugSpec, type UiPiece } from '@/game/puzzles/ui_bug';
 import { audio } from '@/lib/audio';
 import { center, nearest, springTo, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
 import { nudge } from '@/lib/motion';
 import { FACES } from './ui_bug-faces';
 import type { MinigameProps } from './types';
@@ -13,7 +13,6 @@ import css from './ui_bug.module.css';
 
 /** How near its outline a piece has to come, in px, before the outline pulls. */
 const REACH = 34;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const TINTS: Record<(typeof PAINTS)[number], string[]> = {
   mint: ['#7fdcb5', '#3d8f6d'], coral: ['#ff8a73', '#b04a38'], sky: ['#7cc0ff', '#3a78b5'], lemon: ['#ffd76a', '#b3872a'], grape: ['#b09cff', '#6652bd'],
 };

@@ -4,7 +4,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type SecuritySolution, type SecuritySpec, headStart, joined } from '@/game/puzzles/security';
 import { audio, ladder } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
 import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import css from './security.module.css';
 import type { MinigameProps } from './types';
@@ -15,7 +15,6 @@ const HOLE = 40;
 /** How far the hand has to be from the middle of a lock, in cells, before the line moves on or steps back. */
 const ONWARD = 0.6;
 const BACK = 0.68;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const BOW = 'M36 54V33A14 14 0 0 1 64 33V54';
 
 const Padlock = () => (

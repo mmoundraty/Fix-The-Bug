@@ -3,11 +3,12 @@ import { useEffect, useRef } from 'react';
 import { AGENTS } from '@/game/config/agents';
 import { EFFECTS } from '@/game/config/equipment';
 import { FEATURES, MAX_LEVEL, careerStage, xpToNext } from '@/game/config/levels';
+import { comboPay } from '@/game/engine/rewards';
 import { contractSlots } from '@/game/engine/world';
 import { audio } from '@/lib/audio';
 import { compact, money } from '@/lib/format';
 import { prefersReducedMotion } from '@/lib/motion';
-import { type Overlay, activeContracts, comboEnds, comboNow, comboPay, goTo, isBare, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
+import { type Overlay, activeContracts, comboEnds, comboNow, goTo, isBare, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
 import { SkipIntro } from '@/features/tutorial/guide';
 import { Counter } from './counter';
 import { Icon, type IconName } from './icons';
@@ -149,7 +150,7 @@ export function Combo() {
   return (
     <div ref={el} className={css.combo}>
       <b>{combo}x</b>
-      <span>combo<br />+{Math.round((comboPay({ snap }, combo) - 1) * 100)}% pay</span>
+      <span>combo<br />+{Math.round((comboPay(snap, combo) - 1) * 100)}% pay</span>
       <i ref={bar} />
     </div>
   );

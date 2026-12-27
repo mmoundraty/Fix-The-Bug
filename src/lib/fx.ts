@@ -100,6 +100,8 @@ export interface BurstOptions {
   gravity?: number;
 }
 const FIX_COLORS = ['#52dc8f', '#b9ffd6', '#e8ebf5'];
+/** Crumbs of something broken. */
+export const RUST = ['#ab4a38', '#742f34', '#e88148'];
 
 export const fx = {
   /** A puff of pixels at viewport coordinates. */

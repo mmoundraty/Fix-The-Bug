@@ -48,15 +48,14 @@ export function addXp(world: World, ctx: Ctx, amount: number, emit: Emit): numbe
 export const comboWindow = (world: Pick<World, 'equipment'>, type: BugType | null) =>
   EFFECTS.comboWindowMs[world.equipment.coffee]! + (type ? BUGS[type].parSeconds * ECONOMY.comboMsPerParSecond : 0);
 
-export function comboMultiplier(world: World): number {
-  return Math.min(EFFECTS.comboCap[world.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, world.player.combo - 1));
-}
+/** What a streak of this length multiplies hand repairs by. */
+export const comboPay = (world: Pick<World, 'equipment'>, combo: number) => Math.min(EFFECTS.comboCap[world.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, combo - 1));
 
 /** Pay for one repaired bug. Hand repairs get the workstation, mastery and combo bonuses. */
 export function repairPay(world: World, contract: Contract, bug: Bug, byHand: boolean): { money: number; xp: number } {
   const effort = bugValue(bug.type, bug.difficulty) * ECONOMY.repairShare * (bug.regression ? ECONOMY.regressionPay : 1);
   const hand = byHand
-    ? EFFECTS.handPay[world.equipment.workstation]! * comboMultiplier(world) * (1 + masteryStars(world.mastery[bug.type].fixed) * MASTERY_PAY_PER_STAR)
+    ? EFFECTS.handPay[world.equipment.workstation]! * comboPay(world, world.player.combo) * (1 + masteryStars(world.mastery[bug.type].fixed) * MASTERY_PAY_PER_STAR)
     : 1;
   return {
     money: Math.max(1, effort * contract.payRate * hand),
