@@ -28,6 +28,15 @@ export interface Account {
 async function supabase() {
   const jar = await cookies();
   return createServerClient(SUPABASE_URL!, SUPABASE_KEY!, {
+    global: {
+      // Told to slow down while it renews a session, the library throws the session away, and that is the only key a guest
+      // has. After a 503 it keeps it. Whoever filled in a form gets to hear the truth instead.
+      fetch: async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        const response = await fetch(url, init);
+        const nobodyAsked = init?.method === 'GET' || String(url).includes('grant_type=refresh_token');
+        return response.status === 429 && nobodyAsked ? new Response(null, { status: 503 }) : response;
+      },
+    },
     cookies: {
       getAll: () => jar.getAll(),
       setAll(list) {
@@ -45,6 +54,11 @@ const mirror = (authId: string, email: string | null, isGuest: boolean) =>
 const authFailed = (message: string): never => {
   throw new GameError('not_allowed', message);
 };
+/** "Cannot tell right now" is neither "nobody" nor "wrong password". An outage is passed on, so the page asks again. */
+function passTrouble(error: { name: string; status?: number } | null): void {
+  if (error?.name === 'AuthRetryableFetchError') throw error;
+  if (error?.status === 429) authFailed('Too many attempts. Wait a few minutes.');
+}
 
 // ── Built-in accounts ───────────────────────────────────────────────────────
 
@@ -82,7 +96,8 @@ async function closeSession(): Promise<void> {
 
 export async function currentAccount(): Promise<Account | null> {
   if (usesSupabase) {
-    const { data } = await (await supabase()).auth.getClaims();
+    const { data, error } = await (await supabase()).auth.getClaims();
+    passTrouble(error);
     if (!data) return null;
     const { sub, email, is_anonymous } = data.claims;
     const user = (await db.user.findUnique({ where: { authId: sub } })) ?? (await mirror(sub, email || null, Boolean(is_anonymous)));
@@ -100,6 +115,7 @@ export async function startGuest(): Promise<void> {
   if (await currentAccount()) return;
   if (usesSupabase) {
     const { data, error } = await (await supabase()).auth.signInAnonymously();
+    passTrouble(error);
     if (error || !data.user) return authFailed('Could not start a game right now.');
     await mirror(data.user.id, null, true);
     return;
@@ -115,6 +131,7 @@ export async function signUp(email: string, password: string): Promise<{ confirm
   if (usesSupabase) {
     const { auth } = await supabase();
     const { data, error } = account ? await auth.updateUser({ email, password }) : await auth.signUp({ email, password });
+    passTrouble(error);
     if (error || !data.user) return authFailed('That email could not be used. Try signing in instead.');
     const confirmed = Boolean(data.user.email_confirmed_at);
     await mirror(data.user.id, confirmed ? email : null, !confirmed);
@@ -139,6 +156,7 @@ export async function signUp(email: string, password: string): Promise<{ confirm
 export async function signIn(email: string, password: string): Promise<void> {
   if (usesSupabase) {
     const { data, error } = await (await supabase()).auth.signInWithPassword({ email, password });
+    passTrouble(error);
     if (error) return authFailed('Wrong email or password.');
     await mirror(data.user.id, email, false);
     return;
