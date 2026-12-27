@@ -69,6 +69,10 @@ describe('built-in accounts', () => {
     const visitor = await guest();
     expect(await said(signIn(email, 'wrong password'))).toBe('Wrong email or password.');
     expect(await visitor.sessions()).toHaveLength(1);
+    const create = vi.spyOn(db.session, 'create').mockRejectedValueOnce(new Error('gone'));
+    expect(await said(signIn(email, 'correct horse'))).toBe('gone');
+    create.mockRestore();
+    expect(await visitor.sessions()).toHaveLength(1);
     await signIn(email, 'correct horse');
     expect(await visitor.sessions()).toHaveLength(0);
     expect((await currentAccount())?.userId).toBe(owner.userId);

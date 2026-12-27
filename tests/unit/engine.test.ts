@@ -386,6 +386,20 @@ describe('agents', () => {
     expect(t.world.jobs.some((j) => j.contractId === contractId)).toBe(false);
     expect(t.world.player.tokens).toBeCloseTo(before + owed);
   });
+  it('the extra tokens of a job that takes longer are in the books', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const t = team();
+      hire(t, 'debugger');
+      const job = t.world.jobs[0]!;
+      job.seed = seed;
+      const spent = t.world.player.stats.tokensSpent;
+      // In steps, or it would count as time away.
+      let slow = false;
+      while (!slow && t.now < job.endsAt) slow = t.wait(30_000).do({ type: 'sync' }).some((e) => e.type === 'agent_trouble' && e.kind === 'slow');
+      if (slow) return expect(t.world.player.stats.tokensSpent - spent).toBe(Math.round(job.tokens * ECONOMY.slowTokens));
+    }
+    throw new Error('nothing ever took longer');
+  });
   it('leave a bug alone for a while once they were told to stop', () => {
     const t = team();
     const id = hire(t, 'senior');
