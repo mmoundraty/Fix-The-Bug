@@ -155,6 +155,12 @@ test('an urgent job waits under whatever covers it, and an ignored call stays ig
   await stage(context, 'level=30', 'hotfix=1');
   await page.goto('/');
   const pager = page.getByLabel('Hotfix request');
+  const burnt = () => pager.locator('i').evaluate((el) => Number(el.getAnimations()[0]!.effect!.getComputedTiming().progress));
+  const [lit, start] = [await burnt(), Date.now()];
+  await page.waitForTimeout(2500);
+  // The fuse is as fast as the clock.
+  expect((await burnt()) - lit).toBeCloseTo((Date.now() - start) / ECONOMY.hotfixWindowMs, 2);
+
   const job = page.getByRole('dialog', { name: /^Hotfix for/ });
   const visitShop = async () => {
     await page.locator('[data-nav="shop"]:visible').click();

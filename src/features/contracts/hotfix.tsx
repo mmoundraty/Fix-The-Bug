@@ -40,12 +40,18 @@ export function Hotfix({ covered }: { covered: boolean }) {
         <b>{CONTRACTS[call.key].name} is down</b>
         <span>{BUGS[call.type].name}</span>
         <strong>{money(call.pay)}</strong>
-        {call.takenAt === null && <i style={{ animationDuration: `${ECONOMY.hotfixWindowMs}ms`, animationDelay: `${call.expiresAt - ECONOMY.hotfixWindowMs - serverNow()}ms` }} />}
+        {call.takenAt === null && <Fuse endsAt={call.expiresAt} />}
       </div>
       <button type="button" className="keycap keycap-fix keycap-sm" onClick={take}>{call.takenAt === null ? 'Fix it' : 'Back to it'}</button>
       <button type="button" className="keycap keycap-dark keycap-sm" onClick={() => setIgnored(call.id)}>Ignore</button>
     </aside>
   );
+}
+
+/** How long somebody else needs to grab it. Measured once: the animation keeps time by itself, and moving its start would make it run ahead. */
+function Fuse({ endsAt }: { endsAt: number }) {
+  const [delay] = useState(() => endsAt - ECONOMY.hotfixWindowMs - serverNow());
+  return <i style={{ animationDuration: `${ECONOMY.hotfixWindowMs}ms`, animationDelay: `${delay}ms` }} />;
 }
 
 function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: () => void }) {
