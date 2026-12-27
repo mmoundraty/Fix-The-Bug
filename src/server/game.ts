@@ -74,7 +74,8 @@ export async function peek(userId: string): Promise<Snapshot | null> {
     const [clock] = await tx.$queryRaw<{ now: number }[]>`SELECT (extract(epoch from clock_timestamp()) * 1000)::float8 AS "now"`;
     const now = Math.floor(clock!.now);
     return toSnapshot(await loadWorld(tx, player.id, now), now);
-  });
+    // Nothing is locked here, so without this a command saved in the meantime would be half in and half out of what is read.
+  }, { isolationLevel: 'RepeatableRead' });
 }
 
 /** Ledger and analytics. Everything here is derived from the change itself, so it cannot disagree with it. */

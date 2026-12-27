@@ -4,9 +4,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@/game/engine/schema';
 import { specFor } from '@/game/engine/project';
 import { puzzleFor } from '@/game/puzzles';
-import { type Bug, type Contract, GameError, type Snapshot } from '@/game/types';
+import type { Bug, Contract, GameError, Snapshot } from '@/game/types';
 import { db } from '@/server/db';
-import { agentHistory, runCommand } from '@/server/game';
+import { agentHistory, peek, runCommand } from '@/server/game';
 
 afterAll(() => db.$disconnect());
 
@@ -25,6 +25,14 @@ const accepted = (results: PromiseSettledResult<unknown>[]) => results.filter((r
 const active = (s: Snapshot) => s.contracts.filter((c) => c.status === 'active');
 const solutionFor = (c: Contract, b: Bug) => puzzleFor(b.type).solve(specFor(c, b));
 
+/** A connection of its own, to hold something while the game wants it. */
+async function holder() {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  await client.query('BEGIN');
+  const release = async (how: 'COMMIT' | 'ROLLBACK') => (await client.query(how), client.end());
+  return { query: client.query.bind(client) as (sql: string, values?: unknown[]) => Promise<pg.QueryResult>, release };
+}
 /** The database clock cannot be moved, so move everything recorded in it back instead. */
 async function letTimePass(userId: string, ms: number) {
   const { id } = await db.playerProfile.findUniqueOrThrow({ where: { userId } });
@@ -84,16 +92,28 @@ describe('one player, many requests at once', () => {
     await sync(busy);
     await sync(other);
     // Somebody holds the busy player's row, so all their commands have to wait.
-    const holder = new pg.Client({ connectionString: process.env.DATABASE_URL });
-    await holder.connect();
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM "PlayerProfile" WHERE "userId" = $1 FOR UPDATE', [busy]);
+    const { query, release } = await holder();
+    await query('SELECT 1 FROM "PlayerProfile" WHERE "userId" = $1 FOR UPDATE', [busy]);
     const waiting = times(30, () => sync(busy));
     const answer = await Promise.race([sync(other).then(() => 'answered'), new Promise((r) => setTimeout(r, 3000, 'stuck'))]);
-    await holder.query('ROLLBACK');
-    await holder.end();
+    await release('ROLLBACK');
     expect(answer).toBe('answered');
     expect(accepted(await waiting)).toBe(30);
+  });
+
+  it('shows a page that opens during a save one moment, not a mixture', async () => {
+    const userId = await newUser();
+    const { id, money } = (await sync(userId)).player;
+    const { query, release } = await holder();
+    await query('LOCK TABLE "OfficeUpgrade"');
+    const page = peek(userId);
+    // By now it has read the wallet and wants to know what was bought.
+    while (!(await query(`SELECT 1 FROM pg_locks WHERE NOT granted AND relation = '"OfficeUpgrade"'::regclass`)).rowCount) await new Promise((r) => setTimeout(r, 20));
+    await query('UPDATE "PlayerWallet" SET "money" = $2 WHERE "playerId" = $1', [id, money + 500]);
+    await query('INSERT INTO "OfficeUpgrade" ("playerId", "key") VALUES ($1, $2)', [id, 'decor_cat']);
+    await release('COMMIT');
+    const { player, cosmetics } = (await page)!;
+    expect([player.money, cosmetics.includes('decor_cat')]).toEqual([money, false]);
   });
 
   it('never overspends when purchases race', async () => {
@@ -234,7 +254,7 @@ describe('boundaries', () => {
   it('a refused command changes nothing', async () => {
     const userId = await newUser();
     const before = await sync(userId);
-    await expect(send(userId, { type: 'buy_equipment', key: 'scrubber', tier: 1 })).rejects.toBeInstanceOf(GameError);
+    await expect(send(userId, { type: 'buy_equipment', key: 'scrubber', tier: 1 })).rejects.toMatchObject({ code: 'locked' });
     const after = await sync(userId);
     expect(after.player.money).toBe(before.player.money);
     expect(after.equipment).toEqual(before.equipment);
