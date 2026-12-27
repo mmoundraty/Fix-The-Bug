@@ -483,6 +483,16 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 7
   });
 }
 
+test('all of the first dirt can be reached on the narrowest of screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  const dirt = page.locator('[data-target="corruption"]').first();
+  await dirt.waitFor();
+  await page.mouse.move(160, 480);
+  await page.mouse.wheel(400, 0);
+  await expect.poll(async () => { const b = (await dirt.boundingBox())!; return b.x + b.width; }).toBeLessThan(321);
+});
+
 test('one email belongs to one player, even when several ask for it at once', async ({ playwright }) => {
   const email = `race-${Date.now()}@example.com`;
   const people = await Promise.all([1, 2, 3].map(() => playwright.request.newContext({ baseURL: process.env.BASE_URL })));
