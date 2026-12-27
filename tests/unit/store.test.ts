@@ -272,6 +272,19 @@ describe('a delivery', () => {
   });
 });
 
+it('repeats a command whose answer was cut off', async () => {
+  const { store, net, money, sent, pass } = await veteran(20);
+  net.cut.add('buy_equipment');
+  const before = money();
+  const answer = store.send({ type: 'buy_equipment', key: 'coffee', tier: 1 });
+  await pass(5000);
+  expect(await answer).not.toBeNull();
+  expect(sent.filter((type) => type === 'buy_equipment')).toHaveLength(2);
+  expect(store.useGame.getState()).toMatchObject({ link: 'ok', snap: { equipment: { coffee: 1 } } });
+  // Paid once.
+  expect(before - money()).toBe(EQUIPMENT.coffee.tiers[1]!.cost);
+});
+
 it('shows a streak for exactly as long as the server keeps it', async () => {
   const { store, table } = await veteran(60);
   const { id } = table.world.contracts.find((c) => c.status === 'offered')!;

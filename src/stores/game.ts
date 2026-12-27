@@ -133,21 +133,17 @@ const post = (url: string, body: unknown) =>
 /** Keeps trying through network trouble. Safe because every command can be repeated without harm. */
 async function request<T>(url: string, body: unknown): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    let response: Response | null = null;
-    try {
-      response = await post(url, body);
-    } catch {
-      // offline
-    }
-    if (!response || response.status >= 502) {
+    const response = await post(url, body).catch(() => null);
+    const json = response && (await response.json().catch(() => null));
+    // Offline, nobody behind the proxy, or an answer that was cut off. The server may well have done it: asking again tells.
+    if (!response || response.status >= 502 || (response.ok && !json)) {
       set({ link: 'lost' });
       await sleep(Math.min(15_000, 700 * 2 ** attempt));
       continue;
     }
     if (get().link !== 'ok') set({ link: 'ok' });
-    const json = await response.json().catch(() => ({}));
     if (response.ok) return json as T;
-    const { code = 'server', message = 'Something went wrong.', retryMs } = json.error ?? {};
+    const { code = 'server', message = 'Something went wrong.', retryMs } = json?.error ?? {};
     const command = body as { type?: string };
     if ((code === 'too_fast' && (command.type === 'repair' || command.type === 'fix_hotfix')) || (code === 'slow_down' && url === '/api/game')) {
       await sleep((retryMs ?? 500) + 40);
