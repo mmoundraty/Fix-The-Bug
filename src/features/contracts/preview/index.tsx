@@ -93,7 +93,7 @@ const Art = memo(function Art({ product, seed, healed, live }: { product: Produc
       ref={svg}
       width={360}
       height={270}
-      className={`${s.root} ${live ? s.live : s.still} ${finished ? '' : s.unfinished}`}
+      className={`${s.root} ${live ? '' : s.still} ${finished ? '' : s.unfinished}`}
       style={stage.clean}
     >
       <rect width={360} height={270} fill="#0a0d16" />

@@ -55,7 +55,7 @@ function Look({ id }: { id: CosmeticKey }) {
   const face = (
     <>
       <span className={css.swatch} data-kind={item.kind} aria-hidden>
-        {SWATCH[id]?.map((c) => <i key={c} style={{ background: c }} />) ?? <DecorPreview item={id} className={css.piece} />}
+        {SWATCH[id]?.map((c) => <i key={c} style={{ background: c }} />) ?? <DecorPreview item={id} />}
       </span>
       <span className="min-w-0 flex-1">
         <b>{item.name}</b>
