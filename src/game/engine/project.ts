@@ -3,7 +3,7 @@
 import { FILLER, imports, names } from '../code/snippets';
 import { BUGS, BUG_TYPES, type BugType, MAX_DIFFICULTY, bugValue } from '../config/bugs';
 import { CONTRACTS, type ContractKey } from '../config/contracts';
-import type { Modifier } from '../config/economy';
+import { ECONOMY, MODIFIERS, type Modifier } from '../config/economy';
 import { type CodeBlock, puzzleFor } from '../puzzles';
 import type { CorruptionSpec } from '../puzzles/corruption';
 import { type Rng, chance, createRng, hashSeed, int, pick, shuffle, weighted } from '../rng';
@@ -18,12 +18,10 @@ export interface ProjectPlan {
 }
 
 export const MAX_BUGS_PER_FILE = 5;
-/** Hidden bugs begin when the player gets a scanner worth using. */
-const HIDDEN_FROM_LEVEL = 6;
 
 /** Newly unlocked bug types start gentle and catch up with the contract over the next levels. */
 function difficultyFor(rng: Rng, type: BugType, level: number, [min, max]: readonly [number, number]) {
-  const allowed = 1 + Math.floor((level - BUGS[type].unlockLevel) / 6);
+  const allowed = 1 + Math.floor((level - BUGS[type].unlockLevel) / ECONOMY.levelsPerDifficulty);
   return Math.max(1, Math.min(MAX_DIFFICULTY, allowed, int(rng, min, max)));
 }
 
@@ -35,11 +33,10 @@ function pickTypes(rng: Rng, count: number, level: number, modifier: Modifier | 
     const type = weighted(
       rng,
       open.map((t) => {
-        let weight = t === 'corruption' ? 3 : t === 'syntax' ? 2.2 : 2;
-        if (t === 'corruption' && modifier === 'legacy') weight *= 2.6;
-        // Show off the latest mechanic, then keep any one type from taking over a project.
-        if (BUGS[t].unlockLevel === newest && newest > 1) weight *= 1.7;
-        return [t, weight / (1 + (used.get(t) ?? 0) * 0.8)] as const;
+        let weight: number = t === 'corruption' || t === 'syntax' ? ECONOMY.bugWeights[t] : ECONOMY.bugWeights.other;
+        if (t === 'corruption' && modifier === 'legacy') weight *= MODIFIERS.legacy.corruption;
+        if (BUGS[t].unlockLevel === newest && newest > 1) weight *= ECONOMY.newestBugWeight;
+        return [t, weight / (1 + (used.get(t) ?? 0) * ECONOMY.bugCrowding)] as const;
       }),
     );
     used.set(type, (used.get(type) ?? 0) + 1);
@@ -72,7 +69,7 @@ export function planProject(input: PlanInput, hiddenMult = 1): ProjectPlan {
     .slice(0, fileCount)
     .map((path, index) => ({ index, path, seed: hashSeed(seed, 'file', index) }));
 
-  const hiddenShare = level < HIDDEN_FROM_LEVEL || kind !== 'standard' ? 0 : modifier === 'undocumented' ? 0.42 : 0.18;
+  const hiddenShare = level < ECONOMY.hiddenFromLevel || kind !== 'standard' ? 0 : modifier === 'undocumented' ? MODIFIERS.undocumented.hiddenShare : ECONOMY.hiddenShare;
   const hiddenCount = Math.floor(bugCount * hiddenShare * hiddenMult);
   const types = pickTypes(rng, bugCount, level, modifier);
   const bugs = types.map((type, index): PlannedBug => ({
@@ -90,12 +87,12 @@ export function planProject(input: PlanInput, hiddenMult = 1): ProjectPlan {
 }
 
 function summarize(files: ProjectFile[], bugs: PlannedBug[]): ProjectPlan {
-  const par = (b: PlannedBug) => BUGS[b.type].parSeconds * (1 + (b.difficulty - 1) * 0.25) + 5;
+  const par = (b: PlannedBug) => BUGS[b.type].parSeconds * (1 + (b.difficulty - 1) * ECONOMY.parPerDifficulty) + ECONOMY.parPerBug;
   return {
     files,
     bugs,
     effort: bugs.reduce((sum, b) => sum + bugValue(b.type, b.difficulty), 0),
-    parSeconds: Math.round(bugs.reduce((sum, b) => sum + par(b), 0) + files.length * 6 + 15),
+    parSeconds: Math.round(bugs.reduce((sum, b) => sum + par(b), 0) + files.length * ECONOMY.parPerFile + ECONOMY.parBase),
   };
 }
 

@@ -2,9 +2,9 @@
 // changes nothing that will be saved. Repeating a command that already succeeded is harmless: every
 // purchase names the tier or id it expects, and every reward is tied to a one-way state change.
 import { AGENTS, AGENT_REFUND, AGENT_STATS, REHIRE_GROWTH, STAT_UPGRADES, QUIRK_KEYS, type AgentStat, type AgentType } from '../config/agents';
-import { BUGS, BUG_TYPES, type BugType, bugValue } from '../config/bugs';
+import { BUGS, BUG_TYPES, type BugType, MAX_DIFFICULTY, bugValue } from '../config/bugs';
 import { CONTRACTS, CONTRACT_KEYS, fractionalTier } from '../config/contracts';
-import { ECONOMY, payRate, xpRate } from '../config/economy';
+import { ECONOMY, crittersOn, payRate, xpRate } from '../config/economy';
 import { EFFECTS, EQUIPMENT } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { COSMETICS, OFFICE_TIERS } from '../config/office';
@@ -68,7 +68,7 @@ function handBonus(world: World, ctx: Ctx, type: BugType): void {
   player.tokens = Math.min(cap, player.tokens + cap * ECONOMY.tokenPerHandFix);
   for (const job of world.jobs) {
     if (job.status !== 'active') continue;
-    const push = Math.min(ECONOMY.pushMs, Math.max(0, job.endsAt - ctx.now - 400));
+    const push = Math.min(ECONOMY.pushMs, Math.max(0, job.endsAt - ctx.now - ECONOMY.pushLeavesMs));
     job.startedAt -= push;
     job.endsAt -= push;
   }
@@ -79,7 +79,7 @@ const callLuck = (world: World, ctx: Ctx, tag: string) => createRng(hashSeed(wor
 
 function scheduleHotfix(world: World, ctx: Ctx, soon = false): void {
   const [min, max] = ECONOMY.hotfixEveryMs;
-  world.player.nextHotfixAt = ctx.now + (soon ? 60_000 : int(callLuck(world, ctx, 'hotfix-wait'), min, max));
+  world.player.nextHotfixAt = ctx.now + (soon ? ECONOMY.hotfixFirstMs : int(callLuck(world, ctx, 'hotfix-wait'), min, max));
 }
 
 /** Hotfix requests come and go only while somebody is playing. */
@@ -96,13 +96,13 @@ function refreshHotfix(world: World, ctx: Ctx, wasAway: boolean, emit: Emit): vo
   const rng = callLuck(world, ctx, 'hotfix');
   const types = BUG_TYPES.filter((t) => BUGS[t].unlockLevel <= player.level);
   const type = pick(rng, types);
-  const difficulty = Math.min(5, 1 + Math.floor(player.level / 22));
+  const difficulty = Math.min(MAX_DIFFICULTY, 1 + Math.floor(player.level / ECONOMY.hotfixLevelsPerDifficulty));
   const effort = bugValue(type, difficulty) * ECONOMY.hotfixPay;
   const tier = fractionalTier(player.level);
   player.hotfix = {
     id: ctx.uuid(), type, difficulty, seed: int(rng, 1, 2 ** 31 - 1),
     key: pick(rng, CONTRACT_KEYS.filter((k) => CONTRACTS[k].level <= player.level)),
-    pay: Math.round(effort * payRate(tier)), xp: Math.round((effort / 2) * xpRate(tier)),
+    pay: Math.round(effort * payRate(tier)), xp: Math.round(effort * ECONOMY.hotfixXpShare * xpRate(tier)),
     expiresAt: ctx.now + ECONOMY.hotfixWindowMs, takenAt: null,
   };
   emit({ type: 'hotfix', id: player.hotfix.id });
@@ -204,14 +204,14 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
   squash(world, ctx, { contractId }, emit) {
     const contract = activeContract(world, contractId);
-    const infested = contract.modifier === 'infested';
-    const wait = (contract.critterAt ?? contract.acceptedAt!) + ECONOMY.critterCooldownMs * (infested ? 0.25 : 0.8) - ctx.now;
+    const { earliestMs, max, pay } = crittersOn(contract);
+    const wait = (contract.critterAt ?? contract.acceptedAt!) + earliestMs - ctx.now;
     if (wait > 0) return refuse('too_fast', 'It was already gone.', wait);
-    if (contract.critters >= ECONOMY.critterMaxPerContract * (infested ? 4 : 1)) return refuse('not_allowed', 'That was the last of them.');
+    if (contract.critters >= max) return refuse('not_allowed', 'That was the last of them.');
     contract.critters++;
     contract.critterAt = ctx.now;
     count(world, 'critters');
-    emit({ type: 'money', amount: earn(world, contract.payRate * ECONOMY.critterPay * (infested ? 3 : 1)), reason: 'critter' });
+    emit({ type: 'money', amount: earn(world, contract.payRate * pay), reason: 'critter' });
   },
 
   take_hotfix(world, ctx, { id }) {
@@ -349,7 +349,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (!challenge || challenge.claimedAt !== null) return;
     if (challenge.progress < challenge.goal) return refuse('not_allowed', 'Not finished yet.');
     challenge.claimedAt = ctx.now;
-    world.player.reputation += 15;
+    world.player.reputation += ECONOMY.weeklyRep;
     world.player.tokens = EFFECTS.tokenCap[world.equipment.server]!;
     emit({ type: 'money', amount: earn(world, challengeReward(world.player.level)), reason: 'challenge' });
   },

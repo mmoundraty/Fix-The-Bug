@@ -1,6 +1,6 @@
 // The agent engine. Jobs have a start, an end and a seed; outcomes are decided when time passes
 // the end. Nothing runs in the background: `settle` catches the world up whenever it is loaded.
-import { AGENTS, AGENT_MAX_LEVEL, type AgentType, agentXpToNext } from '../config/agents';
+import { AGENTS, AGENT_LEVEL_ACCURACY, AGENT_LEVEL_SPEED, AGENT_MAX_LEVEL, type AgentType, QUIRKS, STAT_UPGRADES, agentXpToNext } from '../config/agents';
 import { type BugType, bugValue } from '../config/bugs';
 import { ECONOMY } from '../config/economy';
 import { EFFECTS } from '../config/equipment';
@@ -17,21 +17,17 @@ const hasSenior = working('senior');
 /** An agent's effective numbers after level, upgrades, quirk and equipment. */
 export function agentPower(world: Pick<World, 'agents' | 'equipment'>, agent: Agent, away = false) {
   const def = AGENTS[agent.type];
-  let speed =
-    def.speed * (1 + 0.12 * agent.tiers.speed) * (1 + 0.02 * (agent.level - 1)) *
-    EFFECTS.agentSpeed[world.equipment.gpu]! * (hasOrchestrator(world) ? ECONOMY.orchestratorSpeed : 1);
-  let accuracy = def.accuracy + 0.025 * agent.tiers.accuracy + 0.003 * (agent.level - 1);
-  let tokens = def.efficiency * Math.pow(0.92, agent.tiers.efficiency);
-  if (agent.quirk === 'perfectionist') (speed *= 0.9), (accuracy += 0.05);
-  if (agent.quirk === 'speedrunner') (speed *= 1.15), (accuracy -= 0.04);
-  if (agent.quirk === 'frugal') tokens *= 0.8;
-  if (agent.quirk === 'night_owl' && away) speed *= 1.2;
+  const quirk = QUIRKS[agent.quirk];
+  const trained = (stat: 'speed' | 'accuracy' | 'context' | 'multitask') => STAT_UPGRADES[stat].step * agent.tiers[stat];
   return {
-    speed,
-    accuracy: Math.min(0.99, accuracy),
-    context: def.context + agent.tiers.context,
-    tokens,
-    slots: def.multitask + agent.tiers.multitask,
+    speed:
+      def.speed * (1 + trained('speed')) * (1 + AGENT_LEVEL_SPEED * (agent.level - 1)) *
+      EFFECTS.agentSpeed[world.equipment.gpu]! * (hasOrchestrator(world) ? ECONOMY.orchestratorSpeed : 1) *
+      (quirk.speed ?? 1) * ((away && quirk.awaySpeed) || 1),
+    accuracy: Math.min(ECONOMY.maxOdds, def.accuracy + trained('accuracy') + AGENT_LEVEL_ACCURACY * (agent.level - 1) + (quirk.accuracy ?? 0)),
+    context: def.context + trained('context'),
+    tokens: def.efficiency * Math.pow(STAT_UPGRADES.efficiency.step, agent.tiers.efficiency) * (quirk.tokens ?? 1),
+    slots: def.multitask + trained('multitask'),
   };
 }
 export type AgentPower = ReturnType<typeof agentPower>;
@@ -49,8 +45,8 @@ export const canAttempt = (agent: Agent, power: AgentPower, bug: Pick<Bug, 'type
 export function successChance(agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty' | 'attempts'>): number {
   const p =
     power.accuracy + (fit(agent.type, bug.type) === 2 ? ECONOMY.specialtyAccuracy : 0) -
-    Math.max(0, bug.difficulty - power.context) * 0.2 + bug.attempts * ECONOMY.retryBonus;
-  return Math.min(0.99, Math.max(0.3, p));
+    Math.max(0, bug.difficulty - power.context) * ECONOMY.stretchPenalty + bug.attempts * ECONOMY.retryBonus;
+  return Math.min(ECONOMY.maxOdds, Math.max(ECONOMY.minOdds, p));
 }
 
 type Task = { kind: JobKind; contract: Contract; bug?: Bug };
@@ -58,7 +54,7 @@ type Task = { kind: JobKind; contract: Contract; bug?: Bug };
 const effortOf = ({ kind, contract, bug }: Task) =>
   Math.pow(ECONOMY.workGrowth, contract.tier - 1) *
   (kind === 'repair' ? bugValue(bug!.type, bug!.difficulty)
-  : kind === 'test' ? ECONOMY.testEffort * (1 + contract.bugs.length * 0.04)
+  : kind === 'test' ? ECONOMY.testEffort * (1 + contract.bugs.length * ECONOMY.testPerBug)
   : ECONOMY.searchEffort);
 
 export function planJob(agent: Agent, power: AgentPower, task: Task) {
@@ -132,13 +128,13 @@ export function startJob(world: World, ctx: Ctx, agent: Agent, power: AgentPower
   const rng = roll(world, 'job');
   const job: Job = {
     id: ctx.uuid(), agentId: agent.id, contractId: task.contract.id, bugId: task.bug?.id ?? null, kind: task.kind, status: 'active',
-    startedAt: at, endsAt: at + plan.ms * float(rng, 0.85, 1.15), tokens: need, seed: int(rng, 1, 2 ** 31 - 1), flawed: false, resolvedAt: null,
+    startedAt: at, endsAt: at + plan.ms * float(rng, ...ECONOMY.jobJitter), tokens: need, seed: int(rng, 1, 2 ** 31 - 1), flawed: false, resolvedAt: null,
   };
   world.jobs.push(job);
   return job;
 }
 
-const gainAgentXp = (agent: Agent, effort: number, emit: Emit) => train(agent, effort * (agent.quirk === 'bookworm' ? 1.3 : 1), emit);
+const gainAgentXp = (agent: Agent, effort: number, emit: Emit) => train(agent, effort * (QUIRKS[agent.quirk].learning ?? 1), emit);
 function train(agent: Agent, xp: number, emit: Emit): void {
   if (agent.level >= AGENT_MAX_LEVEL) return;
   agent.xp += xp;
@@ -215,10 +211,10 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   if (kind === 'slow') {
     // Same job, more time and a few more tokens. The next roll is easier.
     const length = job.endsAt - job.startedAt;
-    job.startedAt = at - length * 0.5;
-    job.endsAt = at + length * 0.5;
+    job.startedAt = at - length * (1 - ECONOMY.slowTime);
+    job.endsAt = at + length * ECONOMY.slowTime;
     job.seed = hashSeed(job.seed, bug.attempts);
-    const more = Math.min(world.player.tokens, Math.round(job.tokens * 0.3));
+    const more = Math.min(world.player.tokens, Math.round(job.tokens * ECONOMY.slowTokens));
     world.player.tokens -= more;
     count(world, 'tokensSpent', more);
     emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'slow' });
@@ -229,7 +225,7 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   } else {
     endJob(world, job, 'failed', at);
     agent.failed++;
-    gainAgentXp(agent, effort * 0.3, emit);
+    gainAgentXp(agent, effort * ECONOMY.learn.failed, emit);
     emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'fail' });
   }
 }
@@ -253,8 +249,7 @@ export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, 
     }
   } else {
     bug.attempts++;
-    // Being caught is how agents learn: a bad patch sent back teaches more than a good one.
-    gainAgentXp(agent, effort * (job.flawed ? 0.8 : 0.2), emit);
+    gainAgentXp(agent, effort * (job.flawed ? ECONOMY.learn.caught : ECONOMY.learn.rejected), emit);
   }
 }
 
@@ -285,7 +280,7 @@ function automate(world: World, ctx: Ctx, at: number, emit: Emit): void {
     for (const contract of activeContracts(world)) {
       if (!contract.green || contract.kind === 'tutorial') continue;
       deliver(world, { ...ctx, now: at }, contract, by.id, at, emit);
-      if (orchestrator) gainAgentXp(orchestrator, contract.effort * 0.3, emit);
+      if (orchestrator) gainAgentXp(orchestrator, contract.effort * ECONOMY.orchestratorLearns, emit);
     }
   }
   if (world.player.autoAccept && (orchestrator || world.equipment.pipeline > 1)) {

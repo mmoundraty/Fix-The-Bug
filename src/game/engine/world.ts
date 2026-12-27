@@ -87,9 +87,9 @@ function buildContract(
     bugCount: plan.bugs.length,
     hiddenCount: plan.bugs.filter((b) => b.hidden).length,
     effort: plan.effort,
-    payRate: payRate(best) * age * twist.pay * special * (1 + repRank(reputation).index * ECONOMY.repRankPay) * float(rng, 0.94, 1.08),
+    payRate: payRate(best) * age * twist.pay * special * (1 + repRank(reputation).index * ECONOMY.repRankPay) * float(rng, ...ECONOMY.payJitter),
     xpRate: xpRate(best) * age * twist.xp * special,
-    rep: Math.round((ECONOMY.repBase + tier * ECONOMY.repPerTier) * (kind === 'daily' || modifier === 'golden' ? 1.8 : 1)),
+    rep: Math.round((ECONOMY.repBase + tier * ECONOMY.repPerTier) * (kind === 'daily' || modifier === 'golden' ? ECONOMY.repSpecial : 1)),
     parSeconds: plan.parSeconds,
     periodKey,
     offeredAt: ctx.now,
@@ -171,10 +171,10 @@ export function fillBoard(world: World, ctx: Ctx, prefer?: ContractKey): void {
     const shown = world.contracts.filter((c) => c.status === 'offered' || c.status === 'active').map((c) => c.key);
     const key =
       prefer ??
-      weighted(rng, unlocked.slice(-4).reverse().map((k, i) => [k, [5, 3.4, 2.2, 1.4][i]! / (1 + 2 * shown.filter((s) => s === k).length)] as const));
+      weighted(rng, unlocked.slice(-ECONOMY.offerWeights.length).reverse().map((k, i) => [k, ECONOMY.offerWeights[i]! / (1 + ECONOMY.offerCrowding * shown.filter((s) => s === k).length)] as const));
     prefer = undefined;
     const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level);
-    const modifier = twists.length && chance(rng, 0.24 + repRank(reputation).index * 0.02) ? weighted(rng, twists.map((m) => [m, MODIFIERS[m].weight] as const)) : null;
+    const modifier = twists.length && chance(rng, ECONOMY.twistChance + repRank(reputation).index * ECONOMY.twistPerRank) ? weighted(rng, twists.map((m) => [m, MODIFIERS[m].weight] as const)) : null;
     world.contracts.push(buildContract(world, ctx, rng, { key, kind: 'standard', slot, modifier }));
   }
   if (level >= FEATURES.daily) {
@@ -184,7 +184,7 @@ export function fillBoard(world: World, ctx: Ctx, prefer?: ContractKey): void {
     if ((world.player.dailyKey ?? '') < today) {
       world.player.dailyKey = today;
       const rng = createRng(hashSeed(today, 'daily'));
-      const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, 3))]!;
+      const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, ECONOMY.dailyNewest))]!;
       // Dailies hide nothing, so they cannot be undocumented.
       const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level && m !== 'golden' && m !== 'undocumented');
       const modifier = twists.length ? twists[int(rng, 0, twists.length - 1)]! : null;
@@ -223,8 +223,7 @@ export function newWorld(ctx: Ctx, { id, seed, company = 'Untitled Studio' }: { 
     tutorial: { step: 0, done: false, seen: [] },
   };
   const first = buildContract(world, ctx, createRng(TUTORIAL_SEED), { key: 'calculator', kind: 'tutorial', slot: 0, modifier: null });
-  // Fixed, generous and round: the first payday should feel like one.
-  Object.assign(first, { client: 0, payRate: 40, xpRate: 24 });
+  Object.assign(first, { client: 0, payRate: ECONOMY.tutorialPay, xpRate: ECONOMY.tutorialXp });
   startContract(first, ctx, 1);
   world.contracts.push(first);
   fillBoard(world, ctx);

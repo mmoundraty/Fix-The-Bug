@@ -2,7 +2,7 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_KEYS, CHALLENGES, CHALLENGE_KEYS, type ChallengeKey } from '../config/achievements';
 import { BUGS, type BugType, bugValue } from '../config/bugs';
 import { CONTRACTS, CONTRACT_KEYS, fractionalTier } from '../config/contracts';
-import { ECONOMY, MASTERY_PAY_PER_STAR, masteryStars, payRate } from '../config/economy';
+import { ECONOMY, MASTERY_PAY_PER_STAR, MODIFIERS, masteryStars, payRate } from '../config/economy';
 import { EFFECTS } from '../config/equipment';
 import { FEATURES, MAX_LEVEL, xpToNext } from '../config/levels';
 import { createRng, hashSeed, shuffle } from '../rng';
@@ -94,7 +94,7 @@ export function deliver(world: World, ctx: Ctx, contract: Contract, by: string, 
   const seconds = Math.max(1, Math.round((at - (contract.acceptedAt ?? at)) / 1000));
   const parBeaten = seconds <= contract.parSeconds;
   const share = contract.effort * (1 - ECONOMY.repairShare);
-  const parBonus = parBeaten ? ECONOMY.parBonus * (contract.modifier === 'rush' ? 2 : 1) : 0;
+  const parBonus = parBeaten ? ECONOMY.parBonus * (contract.modifier === 'rush' ? MODIFIERS.rush.parBonus : 1) : 0;
   const auto = by === 'player' ? 1 : EFFECTS.autoDeliverBonus[world.equipment.pipeline]!;
   const money = earn(world, share * contract.payRate * (1 + parBonus) * auto);
   const fixes = Math.max(1, contract.handFixes + contract.agentFixes);
