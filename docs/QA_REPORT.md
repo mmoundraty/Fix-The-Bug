@@ -1,15 +1,15 @@
 # QA report
 
-26 December 2026. Windows 10, Node 26, Chrome, 8 cores, 280 Hz screen. All testing was done by programs that drive the real
+27 December 2026. Windows 10, Node 26, Chrome, 8 cores, 280 Hz screen. All testing was done by programs that drive the real
 game, and by looking at screenshots. **No person has played the game yet, and nobody has listened to its sound.**
 
 ## Final runs
 
 | Check | Result |
 |---|---|
-| Unit tests | 213 passed |
-| Integration tests, real PostgreSQL | 34 passed |
-| Browser tests, production build | 83 passed |
+| Unit tests | 220 passed |
+| Integration tests, real PostgreSQL | 35 passed |
+| Browser tests, production build | 85 passed: 84 in the full run, one after its test was corrected |
 | TypeScript strict, ESLint | No errors, no warnings |
 | `npm run build` without any configuration | Works |
 | `npm run dev` | Every screen, dialog and puzzle opened once: no warnings from React, no errors |
@@ -36,19 +36,17 @@ game, and by looking at screenshots. **No person has played the game yet, and no
 - **Screen readers:** roles and labels are set, never tried with one.
 - **Difficulty and par times:** estimates.
 
-## Questions for the game's owner
-These work as built, but not as the game says or as a player would expect. Each one changes the game, so none was decided here.
-- **The daily contract is hard to get with automatic intake** (from level 35, on by default). The team fills every free place at
-  once, so the player has to drop a job or switch the intake off first. Either a daily may lie on top of a full desk (`accept`
-  in `commands.ts`, `board.tsx`), or the team takes it (`automate` in `agents.ts`).
-- **Uncertain patches of senior agents always wait for the player,** also with an orchestrator, whose file says "Uncertain patches
-  are checked before they reach you". With automatic approval off, as it is at first, they block one contract after the other:
-  a level 60 team with three seniors delivered 21 contracts in three nights, and 396 with it on (`resolveRepair` in `agents.ts`).
-- An orchestrator without a tester never has anything tested. No agent specialises in broken functions.
-- A decoration earned with a trophy waits in the shop to be put out. A bought one goes into the office at once.
-- Weekly rewards that nobody collected are gone when the week ends.
-- A patch the player sends back does not count among an agent's failures.
-- A guest whose session is gone is asked to sign in, which a guest cannot. Reloading the page starts a new company.
+## Decided on 27 December 2026
+The owner left eight open questions to the developers: please the player, keep it simple, satisfying and engaging.
+- **The daily contract fits on top of a full desk.** One extra, so a busy team no longer keeps the player from it.
+- **An orchestrator checks the uncertain patches of seniors, too.** The team never stops to wait for the player.
+- **An orchestrator runs the tests while no testing agent is at work,** about half as fast.
+- **Debugging agents specialise in broken functions.** Every kind of bug now has a specialist.
+- **A decoration earned with a trophy goes into the office at once,** and the message names it.
+- **Weekly rewards nobody collected are paid when the new week begins,** with a message and coins.
+- **A bad patch that is sent back counts as the agent's failure.** A good one sent back does not.
+- **A guest whose session is gone can start a new company** from the same screen. Somebody with an email is told their company is safe;
+  before, that screen told them it was saved and offered only to sign out.
 
 ## Known limitations
 - Firefox and Safari are untested.
@@ -79,8 +77,8 @@ A 60 Hz screen draws far fewer frames and should need less; that was not measure
 screens.
 
 ## Economy
-Results and method are in [ECONOMY](ECONOMY.md). In short, after 30 simulated days: active player level 100, automation-focused 69, casual 34.
-No standstill for automation and casual players (at most 41 minutes of play between purchases). The active player saves for up to seven hours of play at level 86.
+Results and method are in [ECONOMY](ECONOMY.md). In short, after 30 simulated days: active player level 100, automation-focused 73, casual 34.
+No standstill for automation and casual players (at most an hour of play between purchases). The active player saves for up to six hours of play at level 86.
 
 ## Recommended next
 See the end of the [roadmap](DEVELOPMENT_ROADMAP.md). First: let a few people play the first ten minutes, with sound on.

@@ -10,7 +10,7 @@
 - **Looks, prices, rewards, routes and the shape of the API are the same,** apart from what was a bug. Old and new version were compared
   pixel by pixel, and with random commands. Because long nights now pay what they should, players earn more reputation than before.
 - **Some things could not be tested here:** real phones, Safari, Firefox, a real Supabase project, the sound, and people.
-- **Eight questions need the owner.** They change the game, so they were left as they are. See the end of part 2.
+- **Eight questions about the game were left open here.** They were decided and built afterwards, on 27 December 2026: see [QA_REPORT](QA_REPORT.md).
 
 ---
 
@@ -142,7 +142,7 @@ thing only, so single ones can be taken back with `git revert`. A few fix severa
 1. Play it on real phones, and in Safari and Firefox.
 2. Try sign-up, sign-in and sign-out with the real Supabase project.
 3. Let a few people play the first ten minutes, with sound on.
-4. Decide the eight open questions, or decide to leave them.
+4. Done on 27 December 2026: the eight open questions are decided.
 
 ---
 
@@ -359,7 +359,7 @@ money about 5% higher. The money was not traced to a single fix. The levels reac
 
 ## Known and left open
 
-Listed in [QA_REPORT](QA_REPORT.md), under "Known limitations" and "Questions for the game's owner".
+Listed in [QA_REPORT](QA_REPORT.md), under "Known limitations" and "Decided on 27 December 2026".
 
 ## Not checked
 

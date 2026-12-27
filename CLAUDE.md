@@ -33,6 +33,10 @@ This is Next.js 16.5: read `node_modules/next/dist/docs/` before relying on memo
 - A fixed bug leaves a test behind that fails without the fix.
 - No new dependencies unless a few lines cannot do the job. No abstraction with one user. Comments say why, not what.
 
+## Deciding what the game does
+Please the player, keep it stupid simple, make it very satisfying and very engaging. In doubt, take the choice that rewards the
+player, needs no new screen or setting, and shows what happened.
+
 ## Look and feel
 - Tokens are in `src/app/globals.css`. Clean is deep navy, cool and crisp. Dirt is warm rust and maroon pixels (`rot-1..5`).
 - Green = repaired, red = broken, amber = warning, violet = AI agents, blue = data flow, gold = money.

@@ -21,7 +21,9 @@ an agent may take it, even if the puzzle is still open. The player's answer stil
 
 **When it goes wrong:** needs longer, asks for a review, gives up, or rarely breaks something small (a regression). Each failed
 try makes the next more likely to work, a contract can hold at most two regressions and a team at most six open reviews, so
-nothing loops forever.
+nothing loops forever. A senior checks the uncertain patches of the others, an orchestrator those of everybody.
+
+**Running the tests** is the testing agent's job. While none is at work, an orchestrator does it, slowly.
 
 **What the player sees is the assignment.** Searching, investigating, planning, repairing and testing are phases of the stored
 job's time span. Nothing is shown as repaired before the server says so.
