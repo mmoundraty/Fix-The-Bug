@@ -3,8 +3,9 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { type BrowserContext, type Page, expect } from '@playwright/test';
 import { specFor } from '../../src/game/engine/project';
+import type { Command } from '../../src/game/engine/schema';
 import { puzzleFor } from '../../src/game/puzzles';
-import type { Snapshot } from '../../src/game/types';
+import type { Contract, Snapshot } from '../../src/game/types';
 import { SOLVERS } from './solvers';
 
 /** Collects everything the browser complains about. Lost connections are expected where a test cuts the network. */
@@ -25,6 +26,39 @@ export async function snapshot(page: Page): Promise<Snapshot> {
   const response = await page.request.post('/api/game', { data: { type: 'sync' } });
   expect(response.ok()).toBe(true);
   return ((await response.json()) as { snapshot: Snapshot }).snapshot;
+}
+
+/** Changes what the page is told about every contract. Which bugs somebody gets is luck, and some tests need a certain kind. */
+export async function retell(page: Page, change: (snap: Snapshot) => void): Promise<void> {
+  await page.route('**/api/game', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { snapshot?: Snapshot };
+    if (json.snapshot) change(json.snapshot);
+    await route.fulfill({ response, json });
+  });
+}
+
+/** Sends a command past the page, and again for as long as the server finds it too early. */
+async function order(page: Page, command: Command): Promise<void> {
+  for (;;) {
+    const response = await page.request.post('/api/game', { data: command });
+    if (response.ok()) return;
+    const { error } = (await response.json()) as { error: { message: string; retryMs?: number } };
+    if (!error.retryMs) throw new Error(error.message);
+    await page.waitForTimeout(error.retryMs + 30);
+  }
+}
+
+/** Repairs the first contract on the desk past the page, as another tab would. */
+export async function repairAll(page: Page): Promise<Contract> {
+  const find = async () => (await snapshot(page)).contracts.find((c) => c.status === 'active')!;
+  const contract = await find();
+  for (const bug of contract.bugs) {
+    const at = { contractId: contract.id, bugId: bug.id };
+    await order(page, { type: 'claim', ...at });
+    await order(page, { type: 'repair', ...at, solution: puzzleFor(bug.type).solve(specFor(contract, bug)) });
+  }
+  return find();
 }
 
 export const isKnown = async (page: Page) => (await page.context().cookies()).some((c) => c.name === 'ftb_session');

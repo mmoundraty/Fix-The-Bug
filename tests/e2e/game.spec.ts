@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
-import type { Snapshot } from '../../src/game/types';
+import { ECONOMY } from '../../src/game/config/economy';
 import { fillGaps, scrub } from './driver';
-import { complaints, isKnown, playContract, snapshot, stage } from './play';
+import { complaints, isKnown, playContract, repairAll, retell, snapshot, stage } from './play';
+
+// An answer that is still being retold when a test ends concerns nobody any more.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 test('a newcomer ships, upgrades, saves, and finds it all on another computer', async ({ page, browser }) => {
   const errors = complaints(page);
@@ -168,13 +171,8 @@ test('an urgent job waits under whatever covers it, and an ignored call stays ig
 
 test('keys go to the job on top, not to the work behind it', async ({ page, context }) => {
   await stage(context, 'level=30', 'hotfix=1', 'agents=0');
-  // Which kind of bug comes in is luck. This one is played with the arrow keys.
-  await page.route('**/api/game', async (route) => {
-    const response = await route.fetch();
-    const json = (await response.json()) as { snapshot?: Snapshot };
-    if (json.snapshot?.player.hotfix) json.snapshot.player.hotfix.type = 'infinite_loop';
-    await route.fulfill({ response, json });
-  });
+  // This kind is played with the arrow keys.
+  await retell(page, ({ player }) => player.hotfix && (player.hotfix.type = 'infinite_loop'));
   await page.goto('/');
   const behind = page.locator('[data-bug][data-state="open"]');
   await expect(behind).toHaveCount(1);
@@ -196,12 +194,7 @@ test('keys go to the job on top, not to the work behind it', async ({ page, cont
 
 test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page, context }) => {
   await stage(context, 'level=30', 'agents=0');
-  await page.route('**/api/game', async (route) => {
-    const response = await route.fetch();
-    const json = (await response.json()) as { snapshot?: Snapshot };
-    for (const bug of json.snapshot?.contracts.flatMap((c) => c.bugs) ?? []) bug.type = 'infinite_loop';
-    await route.fulfill({ response, json });
-  });
+  await retell(page, (snap) => snap.contracts.forEach((c) => c.bugs.forEach((b) => (b.type = 'infinite_loop'))));
   await page.goto('/');
   const open = page.locator('[data-bug][data-state="open"]');
   await expect(open).toHaveCount(1);
