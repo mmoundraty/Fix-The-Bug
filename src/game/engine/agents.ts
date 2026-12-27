@@ -98,8 +98,8 @@ function nextTask(world: World, agent: Agent, power: AgentPower, work: Work[], b
   mine.forEach(({ contract, left, free }, order) => {
     for (const bug of free) {
       if (busy.has(bug.id) || !canAttempt(agent, power, bug)) continue;
-      // Left to themselves, agents grab the first thing they can do. An orchestrator saves work for
-      // whoever does it best and pushes the contract that is closest to finished.
+      // Left to themselves, agents take their own specialty first and otherwise whatever comes next. An orchestrator
+      // saves work for whoever does it best and pushes the contract that is closest to finished.
       const suits = fit(agent.type, bug.type);
       let score = suits * 10 - order * 4 - bug.index * 0.05;
       if (smart) {

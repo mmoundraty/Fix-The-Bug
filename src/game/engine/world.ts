@@ -124,7 +124,7 @@ export function startContract(contract: Contract, ctx: Ctx, hiddenMult: number):
     fixedBy: null,
     fixedAt: null,
   }));
-  // The scanner may have improved since the offer was written.
+  // The test runner may have improved since the offer was written, and then fewer bugs hide.
   contract.hiddenCount = contract.bugs.filter((b) => b.status === 'hidden').length;
 }
 
