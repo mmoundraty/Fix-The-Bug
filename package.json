@@ -23,7 +23,7 @@
     "db:stop": "tsx scripts/db.ts stop",
     "db:setup": "tsx scripts/db.ts setup",
     "db:reset": "tsx scripts/db.ts reset",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate": "tsx scripts/db.ts migrate",
     "db:deploy": "prisma migrate deploy && tsx prisma/seed.ts",
     "postinstall": "prisma generate"
   },

@@ -1,5 +1,5 @@
 // Local PostgreSQL without Docker: real Postgres binaries from npm, data in .data/pg.
-//   tsx scripts/db.ts start | stop | setup | reset
+//   tsx scripts/db.ts start | stop | setup | reset | migrate [--name what_changed]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -61,16 +61,18 @@ export async function createDatabase(name: string, { drop = false } = {}): Promi
   }
 }
 
+const PRISMA = path.join(ROOT, 'node_modules/prisma/build/index.js');
+// Both variables: DIRECT_URL wins wherever Prisma connects by itself, and in a .env it may well be production.
 const run = (args: string[], url: string) =>
-  execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } });
+  execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url } });
 
 /** Applies migrations and seeds reference data. Safe to run repeatedly. */
 export function migrateAndSeed(url: string): void {
-  run([path.join(ROOT, 'node_modules/prisma/build/index.js'), 'migrate', 'deploy'], url);
+  run([PRISMA, 'migrate', 'deploy'], url);
   run(['--import', 'tsx', path.join(ROOT, 'prisma/seed.ts')], url);
 }
 
-async function main(command: string | undefined) {
+async function main(command?: string, ...args: string[]) {
   if (!usesLocalDb()) throw new Error('DATABASE_URL is not the local database; these commands only manage the local one.');
   const name = new URL(process.env.DATABASE_URL!).pathname.slice(1);
   switch (command) {
@@ -84,13 +86,16 @@ async function main(command: string | undefined) {
       await startLocalDb();
       await createDatabase(name, { drop: command === 'reset' });
       return migrateAndSeed(process.env.DATABASE_URL!);
+    case 'migrate':
+      await startLocalDb();
+      return run([PRISMA, 'migrate', 'dev', ...args], process.env.DATABASE_URL!);
     default:
-      throw new Error('Usage: tsx scripts/db.ts start|stop|setup|reset');
+      throw new Error('Usage: tsx scripts/db.ts start|stop|setup|reset|migrate');
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main(process.argv[2]).catch((error) => {
+  main(...process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });

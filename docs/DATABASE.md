@@ -16,3 +16,4 @@ PostgreSQL through Prisma 7. Schema with comments: `prisma/schema.prisma`. Migra
 per bug; one live assignment per bug; one player per user.
 
 Local: `npm run dev` runs a bundled PostgreSQL on 127.0.0.1:54329 with data in `.data/pg`. New migration: change the schema, then `npm run db:migrate`.
+Every `db:` command works on that local database only and ignores a hosted one in `.env`. The exception is `npm run db:deploy`, which is meant for it.
