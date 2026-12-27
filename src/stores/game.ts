@@ -10,6 +10,7 @@ import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, hotfixEnds, newWorld } from '@/game/engine/world';
 import type { Bug, Contract, GameEvent, Snapshot } from '@/game/types';
 import type { IconName } from '@/components/icons';
+import { sleep } from '@/lib/sleep';
 
 export type Screen = 'office' | 'workspace';
 export type Overlay = 'contracts' | 'shop' | 'team' | 'career' | 'settings' | 'account';
@@ -114,7 +115,6 @@ export function onEvents(listener: Listener): () => void {
 
 // ── Talking to the server ───────────────────────────────────────────────────
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const post = (url: string, body: unknown) =>
   fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 

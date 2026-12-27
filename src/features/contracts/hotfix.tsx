@@ -10,6 +10,7 @@ import type { Hotfix as Call } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { money } from '@/lib/format';
 import { meantForOthers } from '@/lib/keys';
+import { sleep } from '@/lib/sleep';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { useNow } from '@/lib/use-now';
 import { onEvents, send, serverNow, toast, useGame } from '@/stores/game';
@@ -72,7 +73,7 @@ function Job({ call, covered, onDone }: { call: Call; covered: boolean; onDone: 
       // Clients do not wait forever. Whoever takes too long is not paid, so say so.
       if (r?.snapshot.player.stats.hotfixes === before) toast('Somebody else got that one.', 'bad');
     });
-    void Promise.all([paid, new Promise((r) => setTimeout(r, OUTRO_MS + 500))]).then(onDone);
+    void Promise.all([paid, sleep(OUTRO_MS + 500)]).then(onDone);
   };
   return (
     <div ref={el} role="dialog" aria-label={`Hotfix for ${CONTRACTS[call.key].name}`} tabIndex={-1} className={css.room} inert={covered} style={{ visibility: covered ? 'hidden' : undefined }}>
