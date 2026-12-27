@@ -389,6 +389,7 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
       row.trouble += scale(row.trouble);
     }
     for (const job of world.jobs) (job.startedAt += until - reached), (job.endsAt += until - reached);
+    for (const contract of activeContracts(world)) if (contract.acceptedAt! > from) contract.acceptedAt! += until - reached;
   }
   count(world, 'awayFixes', report.fixed);
   // The company's clock ran for `until - from`; line running jobs up with the real clock again.

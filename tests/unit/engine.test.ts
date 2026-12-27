@@ -486,6 +486,10 @@ describe('agents', () => {
         fixed: agents.reduce((sum, a) => sum + a.fixed, 0), failed: agents.reduce((sum, a) => sum + a.failed, 0),
       };
       if (away?.type !== 'away') throw new Error('no report');
+      // What was taken shortly before the player came back is still fresh.
+      const taken = t.active.filter((c) => c.kind !== 'tutorial' && c.acceptedAt! > START + 60_000);
+      expect(taken.length).toBeGreaterThan(0);
+      for (const c of taken) expect(t.now - c.acceptedAt!).toBeLessThan(3_600_000);
       expect(away.report).toMatchObject({ contracts: gained.contracts, fixed: gained.fixes });
       // Jobs that start the moment the player is back are not part of the night.
       const now = t.world.jobs.filter((j) => j.startedAt === t.now).reduce((sum, j) => sum + j.tokens, 0);
