@@ -98,6 +98,9 @@ export const activeContracts = (s: Pick<GameState, 'snap'>) => s.snap.contracts.
 export const currentContract = (s: Pick<GameState, 'snap' | 'contractId'>) => s.snap.contracts.find((c) => c.id === s.contractId && c.status === 'active') ?? null;
 export const isFixed = (s: Pick<GameState, 'pending'>, contract: Contract, bug: Bug) => bug.status === 'fixed' || bugKey(contract, bug) in s.pending;
 
+/** A newcomer who has not repaired anything: only the dirt and the hand holding the eraser. The rest of the screen earns its place. */
+export const isBare = ({ snap, pending }: Pick<GameState, 'snap' | 'pending'>) => !snap.tutorial.done && snap.player.stats.handFixes === 0 && Object.keys(pending).length === 0;
+
 /** Health as the player should see it right now, including the repair in hand. */
 export function shownHealth(s: Pick<GameState, 'pending' | 'partial'>, contract: Contract): number {
   const bugs = contract.bugs.map((b) => (isFixed(s, contract, b) ? { ...b, status: 'fixed' as const } : b));

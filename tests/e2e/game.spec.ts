@@ -64,6 +64,13 @@ test('looking leaves nothing on the server, the first touch does', async ({ page
   await expect.poll(() => calls.some((c) => c.includes('"claim"'))).toBe(true);
 });
 
+test('skipping the intro opens the way to everything', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-nav]:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Skip intro' }).click();
+  await expect(page.locator('[data-nav="settings"]:visible')).toBeVisible();
+});
+
 test('a repair that was refused starts over, and one that was interrupted still counts', async ({ page }) => {
   await page.goto('/');
   const block = page.locator('[data-bug][data-type="corruption"]').first();
@@ -352,7 +359,7 @@ test('sound settings survive a reload, and less motion means less motion', async
   expect((await snapshot(page)).settings.music).toBe(0);
 });
 
-for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 768], ['tablet', 820, 1180], ['phone', 390, 844], ['small phone', 360, 640]] as const) {
+for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 768], ['tablet', 820, 1180], ['small tablet', 768, 1024], ['phone', 390, 844], ['small phone', 360, 640]] as const) {
   test(`every screen fits a ${name}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
     await stage(context, 'level=30');
@@ -367,6 +374,7 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 7
       const wide = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
       expect(wide, screen).toBeLessThanOrEqual(0);
     }
+    for (const nav of await page.locator('[data-nav]:visible').all()) await expect(nav).toBeInViewport({ ratio: 1 });
     expect(errors).toEqual([]);
     await context.close();
   });

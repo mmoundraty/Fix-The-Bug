@@ -7,7 +7,7 @@ import { contractSlots } from '@/game/engine/world';
 import { audio } from '@/lib/audio';
 import { compact, money } from '@/lib/format';
 import { prefersReducedMotion } from '@/lib/motion';
-import { type Overlay, activeContracts, comboEnds, comboNow, comboPay, goTo, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
+import { type Overlay, activeContracts, comboEnds, comboNow, comboPay, goTo, isBare, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
 import { SkipIntro } from '@/features/tutorial/guide';
 import { Counter } from './counter';
 import { Icon, type IconName } from './icons';
@@ -44,9 +44,9 @@ export function TopBar() {
   const player = useGame((s) => s.snap.player);
   const link = useGame((s) => s.link);
   const agents = useGame((s) => s.snap.agents.length);
-  const fresh = useGame((s) => s.snap.player.stats.handFixes === 0 && Object.keys(s.pending).length === 0);
+  const bare = useGame(isBare);
   const need = xpToNext(player.level);
-  if (fresh) return <div className={css.bar} data-empty><SkipIntro /></div>;
+  if (bare) return <div className={css.bar} data-empty><SkipIntro /></div>;
   return (
     <header className={css.bar}>
       <button type="button" className={css.level} data-hud="xp" onClick={() => (press(), openOverlay('career'))} title={careerStage(player.level).title}>
@@ -100,6 +100,7 @@ export function Nav({ className = '' }: { className?: string }) {
           type="button"
           className={css.item}
           data-nav={id}
+          aria-label={badges[id] && id !== 'contracts' ? `${label}, ${badges[id]}` : label}
           aria-current={here === id ? 'page' : undefined}
           onClick={() => {
             press();
@@ -126,7 +127,7 @@ export function Combo() {
   const combo = useGame((s) => comboNow(s));
   const last = useRef(0);
   useEffect(() => {
-    if (combo < 2) return;
+    if (combo < 2) return void (last.current = 0);
     // A slower kind of bug can pick up a streak that a quick one would have lost.
     el.current!.hidden = false;
     if (combo > last.current && !prefersReducedMotion()) el.current?.animate([{ scale: 1.3 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.34,1.42,.64,1)' });
@@ -146,7 +147,7 @@ export function Combo() {
   }, [combo, ends, snap]);
   if (combo < 2) return null;
   return (
-    <div ref={el} key={combo > 1 ? 'on' : 'off'} className={css.combo}>
+    <div ref={el} className={css.combo}>
       <b>{combo}x</b>
       <span>combo<br />+{Math.round((comboPay({ snap }, combo) - 1) * 100)}% pay</span>
       <i ref={bar} />
