@@ -1,19 +1,16 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { audio } from '@/lib/audio';
+import { useFocus } from '@/lib/use-focus';
 import css from './sheet.module.css';
 
 /** A screen laid over the room or the code. The top bar stays visible, so money is always in view. */
 export function Sheet({ title, aside, onClose, children, className = '' }: { title: string; aside?: React.ReactNode; onClose: () => void; children: React.ReactNode; className?: string }) {
   const el = useRef<HTMLElement>(null);
+  useFocus(el);
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    el.current?.focus();
     audio.sfx('panel_open');
-    return () => {
-      audio.sfx('panel_close');
-      before?.focus?.();
-    };
+    return () => audio.sfx('panel_close');
   }, []);
   return (
     <section ref={el} role="dialog" aria-label={title} tabIndex={-1} className={css.sheet} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>

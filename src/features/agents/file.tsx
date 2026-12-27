@@ -12,6 +12,7 @@ import { contractInfo } from '@/game/engine/project';
 import type { Agent } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money } from '@/lib/format';
+import { useFocus } from '@/lib/use-focus';
 import { send, toast, tokensNow, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
 import { idleReason, jobLabel } from './labels';
@@ -36,7 +37,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
   const mood = agentMood(agent, snap.jobs, now);
   const contracts = snap.contracts.filter((c) => c.status === 'active' && c.kind !== 'tutorial');
   const says = mine.some((j) => j.status === 'active') ? def.lines.start : mine.length ? def.lines.fail : def.lines.idle;
-  useEffect(() => el.current?.focus({ preventScroll: true }), []);
+  useFocus(el);
   const assign = (contractId: string | null) => {
     audio.sfx('select_tool');
     void send({ type: 'assign_agent', agentId: agent.id, contractId });

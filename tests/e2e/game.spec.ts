@@ -367,7 +367,16 @@ test('the keyboard reaches every screen, and escape leaves it', async ({ page, c
     expect(await page.evaluate("document.activeElement !== document.body")).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(nav).toBeFocused();
   }
+  // A file within a screen hands the focus back, too.
+  await page.locator('[data-nav="team"]:visible').click();
+  const badge = page.getByRole('dialog').locator('button[aria-expanded]').first();
+  await badge.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: /'s file$/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(badge).toBeFocused();
 });
 
 test('sound settings survive a reload, and less motion means less motion', async ({ page, context }) => {

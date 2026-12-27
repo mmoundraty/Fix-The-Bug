@@ -6,6 +6,7 @@ import type { AwayReport } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { compact, duration, money, plural } from '@/lib/format';
 import { fx } from '@/lib/fx';
+import { useFocus } from '@/lib/use-focus';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { onEvents, openOverlay, toast, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
@@ -47,8 +48,8 @@ function Printout({ report: r, onClose }: { report: AwayReport; onClose: () => v
   const rows = lines.length + Math.min(crew.length, shown);
   const [levels] = useState(() => Array.from({ length: r.levels }, (_, i) => level - r.levels + 1 + i));
   const [printed, setPrinted] = useState(false);
+  useFocus(el);
   useEffect(() => {
-    el.current?.focus();
     let i = 0;
     const timer = setInterval(() => {
       audio.sfx('type', { gain: 0.5, variant: i % 4 });
