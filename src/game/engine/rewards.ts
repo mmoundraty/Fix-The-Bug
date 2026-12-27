@@ -26,10 +26,12 @@ export function earn(world: World, amount: number): number {
   return money;
 }
 
+/** What an amount of XP is worth to this player: nothing once there is nothing left to learn. */
+export const xpGain = (world: World, amount: number) => (world.player.level >= MAX_LEVEL ? 0 : Math.max(0, Math.round(amount)));
+
 export function addXp(world: World, ctx: Ctx, amount: number, emit: Emit): number {
   const { player } = world;
-  const xp = Math.max(0, Math.round(amount));
-  if (player.level >= MAX_LEVEL) return 0;
+  const xp = xpGain(world, amount);
   player.xp += xp;
   while (player.level < MAX_LEVEL && player.xp >= xpToNext(player.level)) {
     player.xp -= xpToNext(player.level);
@@ -82,7 +84,7 @@ export function fixBug(world: World, ctx: Ctx, contract: Contract, bug: Bug, by:
     contract.agentFixes++;
     count(world, 'agentFixes');
   }
-  emit({ type: 'repaired', bugId: bug.id, contractId: contract.id, by, bug: bug.type, money, xp: Math.round(pay.xp), combo: byHand ? world.player.combo : 0, bonus });
+  emit({ type: 'repaired', bugId: bug.id, contractId: contract.id, by, bug: bug.type, money, xp: xpGain(world, pay.xp), combo: byHand ? world.player.combo : 0, bonus });
   addXp(world, ctx, pay.xp, emit);
 }
 
@@ -109,7 +111,7 @@ export function deliver(world: World, ctx: Ctx, contract: Contract, by: string, 
   if (parBeaten) count(world, 'parBeaten');
   if (contract.kind === 'daily') count(world, 'dailies');
   emit({
-    type: 'delivered', contractId: contract.id, key: contract.key, by, money, xp: Math.round(xp), rep: contract.rep,
+    type: 'delivered', contractId: contract.id, key: contract.key, by, money, xp: xpGain(world, xp), rep: contract.rep,
     total: contract.paid, parBeaten, seconds, record: record && best !== undefined,
   });
   addXp(world, ctx, xp, emit);

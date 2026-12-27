@@ -3,6 +3,7 @@ import { BUG_TYPES } from '@/game/config/bugs';
 import { CONTRACTS, CONTRACT_KEYS } from '@/game/config/contracts';
 import { ECONOMY } from '@/game/config/economy';
 import { EFFECTS, EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
+import { MAX_LEVEL } from '@/game/config/levels';
 import { agentPower, canAttempt } from '@/game/engine/agents';
 import { composeFile, planProject, specFor } from '@/game/engine/project';
 import { toSnapshot } from '@/game/engine/snapshot';
@@ -10,7 +11,7 @@ import { contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
 import { type AgentType, agentXpToNext } from '@/game/config/agents';
-import { type Agent, type Bug, type Contract, GameError } from '@/game/types';
+import { type Agent, type Bug, type Contract, type GameEvent, GameError } from '@/game/types';
 import { Table } from './helpers';
 
 const code = (fn: () => unknown) => {
@@ -204,6 +205,14 @@ describe('equipment and experience', () => {
     t.world = saved;
     t.wait(20 * 3_600_000);
     expect(bonus()).toBe(1);
+  });
+  it('nobody is promised experience once there is nothing left to learn', () => {
+    const t = new Table(3).promote(MAX_LEVEL);
+    t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered' && c.kind === 'standard')!.id });
+    const { id } = t.active[0]!;
+    const promised = (events: GameEvent[]) => events.flatMap((e) => (e.type === 'repaired' || e.type === 'delivered' ? [e.xp] : []));
+    expect(promised(t.fix(t.contract(id), t.contract(id).bugs.find((b) => b.status === 'open')!, 60_000))).toEqual([0]);
+    expect(promised(t.finish(id, 60_000)).every((xp) => xp === 0)).toBe(true);
   });
 });
 

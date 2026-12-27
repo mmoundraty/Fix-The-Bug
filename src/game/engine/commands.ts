@@ -13,7 +13,7 @@ import { createRng, hashSeed, int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
 import { agentPower, canAttempt, dispatch, openReviews, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
-import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug } from './rewards';
+import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug, xpGain } from './rewards';
 import type { Command } from './schema';
 import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, isHeld, offers, openBugs, roll, startContract } from './world';
 
@@ -231,7 +231,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     count(world, 'handFixes');
     count(world, 'hotfixes');
     count(world, `bug:${hotfix.type}`);
-    emit({ type: 'repaired', bugId: id, contractId: 'hotfix', by: 'player', bug: hotfix.type, money: earn(world, hotfix.pay), xp: hotfix.xp, combo: world.player.combo });
+    emit({ type: 'repaired', bugId: id, contractId: 'hotfix', by: 'player', bug: hotfix.type, money: earn(world, hotfix.pay), xp: xpGain(world, hotfix.xp), combo: world.player.combo });
     addXp(world, ctx, hotfix.xp, emit);
   },
 
