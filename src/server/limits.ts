@@ -1,9 +1,14 @@
 import 'server-only';
 import { db } from './db';
 
-/** Fixed window in PostgreSQL, so the limit holds across server instances. For rare, sensitive actions. */
+/**
+ * Fixed window in PostgreSQL, so the limit holds across server instances. For rare, sensitive actions.
+ * Keys hold network and email addresses, so each call also throws away what is older than a day.
+ */
 export async function underLimit(key: string, max: number, windowMs: number): Promise<boolean> {
   const [row] = await db.$queryRaw<{ count: number }[]>`
+    WITH "old" AS (DELETE FROM "RateLimit" WHERE "key" IN (
+      SELECT "key" FROM "RateLimit" WHERE "windowStart" < now() - interval '1 day' AND "key" <> ${key} FOR UPDATE SKIP LOCKED))
     INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES (${key}, now(), 1)
     ON CONFLICT ("key") DO UPDATE SET
       "count" = CASE WHEN "RateLimit"."windowStart" < now() - ${windowMs} * interval '1 millisecond' THEN 1 ELSE "RateLimit"."count" + 1 END,

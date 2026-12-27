@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentAccount, signIn, signOut, signUp, startGuest } from '@/server/auth';
 import { db } from '@/server/db';
+import { underLimit } from '@/server/limits';
 import { CookieJar } from './cookies';
 
 const jar = vi.hoisted(() => ({ current: null as unknown as CookieJar }));
@@ -73,5 +74,31 @@ describe('built-in accounts', () => {
     expect((await currentAccount())?.userId).toBe(owner.userId);
     await signOut();
     expect(await currentAccount()).toBeNull();
+  });
+});
+
+describe('rate limits', () => {
+  /** A counter that was started some time ago, by the clock of the database. */
+  const started = (key: string, secondsAgo: number) => db.$executeRaw`
+    INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES (${key}, now() - ${secondsAgo} * interval '1 second', 5)
+    ON CONFLICT ("key") DO UPDATE SET "windowStart" = excluded."windowStart"`;
+
+  it('count within a window, start over after it, and forget addresses after a day', async () => {
+    const [mine, theirs] = [address(), address()];
+    const ask = () => underLimit(mine, 2, 60_000);
+    expect(await ask()).toBe(true);
+    expect(await ask()).toBe(true);
+    expect(await ask()).toBe(false);
+    await started(mine, 61);
+    expect(await ask()).toBe(true);
+    for (const key of [mine, theirs]) await started(key, 2 * 86_400);
+    expect(await ask()).toBe(true);
+    expect((await db.rateLimit.findMany({ where: { key: { in: [mine, theirs] } } })).map((r) => [r.key, r.count])).toEqual([[mine, 1]]);
+  });
+  it('do not get in the way of each other when many ask at once', async () => {
+    const keys = Array.from({ length: 12 }, address);
+    for (const key of keys) await started(key, 2 * 86_400);
+    const answers = await Promise.all(keys.flatMap((key) => [underLimit(key, 5, 60_000), underLimit(key, 5, 60_000)]));
+    expect(answers.every(Boolean)).toBe(true);
   });
 });
