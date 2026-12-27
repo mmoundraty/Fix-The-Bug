@@ -73,6 +73,7 @@ describe('cheating and repeated requests', () => {
     t.wait(-3_600_000);
     t.do({ type: 'repair', contractId: contract.id, bugId: next.id, solution: puzzleFor(next.type).solve(specFor(contract, next)) });
     expect(t.world.player.stats.handFixes).toBe(2);
+    expect(t.world.mastery[next.type].bestMs ?? 0).toBeGreaterThanOrEqual(0);
   });
   it('takes as long for many bugs held at once as for one after the other', () => {
     const t = new Table(3).promote(40);

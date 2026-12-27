@@ -138,7 +138,8 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     // The database keeps it in 32 bits, and a puzzle can lie open for longer than those 24 days.
     const took = Math.min(ctx.now - bug.claimedAt, 2 ** 31 - 1);
     const mastery = world.mastery[bug.type];
-    mastery.bestMs = mastery.bestMs === null ? took : Math.min(mastery.bestMs, took);
+    // Below zero when the clock was set back meanwhile. Nobody knows how long that one took.
+    if (took >= 0) mastery.bestMs = mastery.bestMs === null ? took : Math.min(mastery.bestMs, took);
     for (const job of world.jobs.filter((j) => j.bugId === bugId)) cancelJob(world, job, ctx.now);
     handBonus(world, ctx, bug.type);
     fixBug(world, ctx, contract, bug, 'player', ctx.now, emit);
