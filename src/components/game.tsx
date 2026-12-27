@@ -104,7 +104,9 @@ function useUpkeep() {
       window.removeEventListener('pointerover', hover);
     };
   }, []);
-  useEffect(() => audio.setVolumes(settings), [settings]);
+  // By number, not as one object: that is new with every answer, and would pull a fader back out of the player's hand.
+  const { music, sfx, ui } = settings;
+  useEffect(() => audio.setVolumes({ music, sfx, ui }), [music, sfx, ui]);
   useEffect(() => audio.setScene(scene), [scene]);
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');

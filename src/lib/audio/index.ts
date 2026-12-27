@@ -67,7 +67,8 @@ function onVisibility() {
   if (!ctx || !engine) return;
   const { gain } = engine.out;
   gain.setTargetAtTime(document.hidden ? 0 : 1, ctx.currentTime, 0.015);
-  if (document.hidden) setTimeout(() => document.hidden && void ctx?.suspend().catch(() => {}), 100);
+  // Suspending takes a moment. Whoever comes back within it would find the sound still running, and then lose it.
+  if (document.hidden) setTimeout(() => document.hidden && void ctx?.suspend().then(wake, () => {}), 100);
   else wake();
   syncMusic();
 }

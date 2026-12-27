@@ -414,6 +414,8 @@ test('sound settings survive a reload, and less motion means less motion', async
   const music = page.getByRole('slider', { name: 'Music' });
   await music.focus();
   await page.keyboard.press('Home');
+  // Leaving at once does not lose it.
+  await page.keyboard.press('Escape');
   await expect.poll(async () => (await snapshot(page)).settings.music).toBe(0);
   await page.reload();
   expect((await snapshot(page)).settings.music).toBe(0);
