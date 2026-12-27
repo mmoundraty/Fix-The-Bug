@@ -238,6 +238,12 @@ describe('the calendar', () => {
 });
 
 describe('equipment and experience', () => {
+  it('a puzzle that lies open for a month still has a best time the database can hold', () => {
+    const t = new Table();
+    const [contract] = t.active as [Contract];
+    t.fix(contract, contract.bugs[0]!, 30 * 86_400_000);
+    expect(t.world.mastery.corruption.bestMs).toBe(2 ** 31 - 1);
+  });
   it('the tool that repairs a second bug reaches those the player forgot on the bench', () => {
     const t = new Table(3).promote(60);
     t.world.equipment.multi_fix = 3;

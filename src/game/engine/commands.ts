@@ -133,7 +133,8 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (bug.status === 'fixed') return;
     if (bug.claimedAt === null) return refuse('stale', 'Open the bug before repairing it.');
     checkAnswer(world, ctx, { contract, ...bug }, bug.claimedAt, solution);
-    const took = ctx.now - bug.claimedAt;
+    // The database keeps it in 32 bits, and a puzzle can lie open for longer than those 24 days.
+    const took = Math.min(ctx.now - bug.claimedAt, 2 ** 31 - 1);
     const mastery = world.mastery[bug.type];
     mastery.bestMs = mastery.bestMs === null ? took : Math.min(mastery.bestMs, took);
     for (const job of world.jobs.filter((j) => j.bugId === bugId)) cancelJob(world, job, ctx.now);
