@@ -28,6 +28,7 @@ export interface Account {
 async function supabase() {
   const jar = await cookies();
   return createServerClient(SUPABASE_URL!, SUPABASE_KEY!, {
+    cookieOptions,
     global: {
       // Told to slow down while it renews a session, the library throws the session away, and that is the only key a guest
       // has. After a 503 it keeps it. Whoever filled in a form gets to hear the truth instead.

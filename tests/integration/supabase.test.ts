@@ -81,6 +81,11 @@ it('a guest whose session is really gone can start again', async () => {
   expect(await currentAccount()).toMatchObject({ isGuest: true });
 });
 
+it('the session cookie is out of reach for scripts and for plain http', async () => {
+  await startGuest();
+  expect(jar.current.options).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
+});
+
 it('an address that moved to another account locks nobody out', async () => {
   const email = `${randomUUID()}@example.com`;
   await startGuest();
