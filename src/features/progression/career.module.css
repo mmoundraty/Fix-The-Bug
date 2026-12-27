@@ -1,5 +1,7 @@
 .career {
   display: grid;
+  /* No wider than the page, or the stairs push everything below them out of it. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 2.4rem;
 }

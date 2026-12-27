@@ -451,7 +451,18 @@ test('sound settings survive a reload, and less motion means less motion', async
   expect((await snapshot(page)).settings.music).toBe(0);
 });
 
-for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 768], ['tablet', 820, 1180], ['small tablet', 768, 1024], ['phone', 390, 844], ['small phone', 360, 640]] as const) {
+/** Whatever is wider than the sheet it is on and cannot be scrolled to, and every button that lies under another one. */
+const MISFITS = `(() => {
+  const sheet = document.querySelector('[role=dialog]'), out = [];
+  for (const el of [document.documentElement, ...document.querySelectorAll('[role=dialog], [role=dialog] > *')])
+    if (el.scrollWidth > el.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(el.tagName + '.' + el.className + ' is ' + (el.scrollWidth - el.clientWidth) + 'px too wide');
+  for (const b of sheet?.querySelectorAll(':scope > header button') ?? []) {
+    const r = b.getBoundingClientRect();
+    for (const share of [0.05, 0.95]) if (!b.contains(document.elementFromPoint(r.left + r.width * share, r.top + r.height / 2))) out.push(b.textContent + ' is covered');
+  }
+  return out;
+})()`;
+for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 768], ['tablet', 820, 1180], ['small tablet', 768, 1024], ['phone', 390, 844], ['small phone', 360, 640], ['phone held sideways', 750, 342], ['big phone held sideways', 915, 356]] as const) {
   test(`every screen fits a ${name}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
     await stage(context, 'level=30');
@@ -463,8 +474,8 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['laptop', 1366, 7
       if (await nav.count()) await nav.first().click();
       await page.waitForTimeout(500);
       await page.screenshot({ path: `.data/screens/${width}-${screen}.png` });
-      const wide = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
-      expect(wide, screen).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(MISFITS), screen).toEqual([]);
+      if (screen === 'desk') expect((await page.locator('[data-editor]').boundingBox())!.height, 'room for the code').toBeGreaterThan(180);
     }
     for (const nav of await page.locator('[data-nav]:visible').all()) await expect(nav).toBeInViewport({ ratio: 1 });
     expect(errors).toEqual([]);
