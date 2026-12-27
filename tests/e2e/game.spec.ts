@@ -41,6 +41,7 @@ test('a newcomer ships, upgrades, saves, and finds it all on another computer', 
   const other = await elsewhere.newPage();
   await other.goto(process.env.BASE_URL!);
   await other.getByRole('button', { name: 'Sign in' }).click();
+  await expect(other.getByLabel('Email')).toBeFocused();
   await other.locator('input[name="email"]').fill(email);
   await other.locator('input[name="password"]').fill('correct horse battery');
   await other.locator('form').getByRole('button', { name: 'Sign in' }).click();
