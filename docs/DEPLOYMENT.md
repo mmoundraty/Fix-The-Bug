@@ -9,6 +9,8 @@ about twenty small queries.
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Keep them in the host's settings, never in the repository.
 3. In Supabase's API settings, remove `public` from the exposed schemas. The game only talks to the database from its server;
    left exposed, its tables could be read with the publishable key.
+   Then raise the limits under Authentication, Rate Limits. They count per network address, and every request comes from the
+   address of your server: by default that is 30 new players an hour, all visitors together. Our own limits count per visitor.
 4. Apply migrations and reference data from a machine with those variables: `npm run db:deploy`.
 5. Build with `npm run build`, start with `npm run start`.
 
@@ -22,6 +24,7 @@ Back up, run `npm run db:deploy`, then release the new build. Migrations so far 
 - [ ] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e` pass
 - [ ] Served over HTTPS (session cookies need it)
 - [ ] `LAB` and `ALLOW_HTTP` are **not** set
+- [ ] The proxy replaces the `X-Forwarded-For` header that visitors send. The limits on signing in count per address in it
 - [ ] `/lab/minigames` answers 404, `/api/health` answers ok
 - [ ] A new visitor can finish the first contract, reload and still have it
 - [ ] Sign-up, sign-out and sign-in work on the real domain
