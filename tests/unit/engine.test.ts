@@ -420,6 +420,21 @@ describe('agents', () => {
     // Two hours at half speed are one hour for the company.
     for (const c of taken) expect(t.now - c.acceptedAt!).toBeLessThanOrEqual(3_600_000);
   });
+  it('lucky ones, and repairs of a regression, never cause another, whoever approves the patch', () => {
+    for (const quirk of ['lucky', 'frugal'] as const) {
+      const t = team();
+      hire(t, 'debugger');
+      const job = t.world.jobs[0]!;
+      const contract = t.contract(job.contractId);
+      Object.assign(job, { status: 'review', flawed: true });
+      t.world.agents[0]!.quirk = quirk;
+      if (quirk === 'frugal') contract.bugs.find((b) => b.id === job.bugId)!.regression = true;
+      const before = contract.bugs.length;
+      t.do({ type: 'review', jobId: job.id, approve: true });
+      expect(t.contract(contract.id).bugs).toHaveLength(before);
+      expect(t.contract(contract.id).bugs.find((b) => b.id === job.bugId)!.status).toBe('fixed');
+    }
+  });
   it('trouble is bounded: every contract still gets finished', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const t = new Table(seed).promote(30);

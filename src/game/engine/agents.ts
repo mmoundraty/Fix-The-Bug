@@ -156,6 +156,9 @@ function training(agent: Agent): number {
   return xp;
 }
 
+const mayRegress = (agent: Agent, contract: Contract, bug: Bug) =>
+  !bug.regression && agent.quirk !== 'lucky' && contract.bugs.filter((b) => b.regression).length < ECONOMY.maxRegressionsPerContract;
+
 /** An agent's patch went in but broke something else: a small new bug in the same file. */
 function addRegression(world: World, ctx: Ctx, contract: Contract, from: Bug, seed: number): Bug {
   const bug: Bug = {
@@ -190,10 +193,8 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   };
   if (rng() < successChance(agent, agentPower(world, agent), bug)) return fixed();
 
-  const mayRegress =
-    !bug.regression && agent.quirk !== 'lucky' && contract.bugs.filter((b) => b.regression).length < ECONOMY.maxRegressionsPerContract;
   let kind = weighted(rng, Object.entries(ECONOMY.trouble) as [keyof typeof ECONOMY.trouble, number][]);
-  if (kind === 'regression' && !mayRegress) kind = 'fail';
+  if (kind === 'regression' && !mayRegress(agent, contract, bug)) kind = 'fail';
   if (kind === 'review' && openReviews(world).length >= ECONOMY.maxOpenReviews) kind = 'slow';
   if (kind === 'review') {
     const flawed = chance(rng, ECONOMY.flawedShare);
@@ -203,7 +204,7 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
       kind = 'slow';
     } else if (world.player.autoApprove && world.player.level >= FEATURES.autoApprove) {
       if (!flawed) return fixed();
-      kind = mayRegress ? 'regression' : 'fail';
+      kind = mayRegress(agent, contract, bug) ? 'regression' : 'fail';
     } else {
       job.flawed = flawed;
       job.status = 'review';
@@ -233,7 +234,7 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   }
 }
 
-/** Player's verdict on a patch. Rejecting is always safe; approving a flawed patch causes a regression. */
+/** Player's verdict on a patch. Rejecting is always safe; approving a flawed patch causes a regression, where one is allowed. */
 export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, emit: Emit): void {
   const contract = world.contracts.find((c) => c.id === job.contractId);
   const bug = contract?.bugs.find((b) => b.id === job.bugId);
@@ -246,7 +247,7 @@ export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, 
     agent.fixed++;
     gainAgentXp(agent, effort, emit);
     fixBug(world, ctx, contract, bug, agent.id, ctx.now, emit);
-    if (job.flawed) {
+    if (job.flawed && mayRegress(agent, contract, bug)) {
       const created = addRegression(world, ctx, contract, bug, job.seed);
       emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'regression', newBugId: created.id });
     }
