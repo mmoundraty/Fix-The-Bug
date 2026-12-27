@@ -8,7 +8,7 @@ import { OFFICE_TIERS } from '@/game/config/office';
 import type { Agent, Job } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { useNow } from '@/lib/use-now';
-import { openOverlay, tokensNow, useGame } from '@/stores/game';
+import { openOverlay, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
 import { AgentFile } from './file';
 import { Hiring } from './hiring';
@@ -61,7 +61,7 @@ function Badge({ agent, job, now, open, onOpen }: { agent: Agent; job: Job | und
         <span className={css.portrait}><AgentAvatar type={agent.type} seed={agent.seed} mood={agentMood(agent, snap.jobs, now)} size={96} /></span>
         <b>{agent.name}</b>
         <small>{def.name.replace(' Agent', '')}, level {agent.level}</small>
-        <span className={css.doing}>{job ? jobLabel(snap, job, now) : idleReason(snap, agent, tokensNow({ snap }, now))}</span>
+        <span className={css.doing}>{job ? jobLabel(snap, job, now) : idleReason(snap, agent)}</span>
         {working ? <Meter value={jobProgress(job, now)} label="Progress" color="var(--color-ai)" /> : <span className="h-[7px]" />}
         {job?.status === 'review' && <em><Icon name="eye" size={16} /></em>}
       </button>

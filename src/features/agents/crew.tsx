@@ -3,10 +3,10 @@ import { plural } from '@/lib/format';
 import { Meter } from '@/components/meter';
 import type { Contract } from '@/game/types';
 import { useNow } from '@/lib/use-now';
-import { openOverlay, tokensNow, useGame } from '@/stores/game';
+import { openOverlay, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
 import css from './crew.module.css';
-import { jobLabel } from './labels';
+import { jobLabel, lacksCompute } from './labels';
 import { jobPhase, jobProgress } from './phase';
 
 /** Who is helping with this contract at this moment, and why anybody is not. */
@@ -19,7 +19,7 @@ export function Crew({ contract }: { contract: Contract }) {
   const here = active.filter((j) => j.contractId === contract.id);
   const elsewhere = new Set(active.filter((j) => j.contractId !== contract.id).map((j) => j.agentId)).size;
   const free = agents.filter((a) => a.type !== 'orchestrator' && !a.paused && !jobs.some((j) => j.agentId === a.id)).length;
-  const dry = free > 0 && tokensNow({ snap }, now) < 8;
+  const dry = agents.some((a) => lacksCompute(snap, a));
   const notes = [elsewhere > 0 && `${elsewhere} on other contracts`, free > 0 && !dry && `${plural(free, 'agent')} free`].filter(Boolean);
   return (
     <section className={css.crew} aria-label="Agents at work">

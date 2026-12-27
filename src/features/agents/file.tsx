@@ -13,7 +13,7 @@ import type { Agent } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money } from '@/lib/format';
 import { useFocus } from '@/lib/use-focus';
-import { send, toast, tokensNow, useGame } from '@/stores/game';
+import { send, toast, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
 import { idleReason, jobLabel } from './labels';
 import { agentMood, jobProgress } from './phase';
@@ -63,7 +63,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
 
       <section>
         <h3>Right now</h3>
-        {mine.length === 0 && <p className={css.quiet}>{idleReason(snap, agent, tokensNow({ snap }, now))}</p>}
+        {mine.length === 0 && <p className={css.quiet}>{idleReason(snap, agent)}</p>}
         {mine.map((j) => (
           <div key={j.id} className={css.job}>
             <span className="min-w-0 flex-1">
