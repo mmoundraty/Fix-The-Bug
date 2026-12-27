@@ -1,3 +1,4 @@
+'use client';
 // Dev-only contact sheet for the icons and the agents. Look here after touching either.
 import { ICONS, Icon, type IconName } from '@/components/icons';
 import { AgentAvatar, AgentSprite, type AgentMood } from '@/features/agents/avatar';
