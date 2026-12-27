@@ -16,7 +16,7 @@ export function Sheet({ title, aside, onClose, children, className = '' }: { tit
     <section ref={el} role="dialog" aria-label={title} tabIndex={-1} className={css.sheet} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
       <header className={css.head}>
         <h1 className="hud">{title}</h1>
-        <div className="flex min-w-0 flex-1 items-center gap-3">{aside}</div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">{aside}</div>
         <button type="button" className="keycap keycap-dark keycap-sm" onClick={onClose} aria-label="Close">esc</button>
       </header>
       <div className={`${css.body} ${className}`}>{children}</div>

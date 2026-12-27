@@ -26,7 +26,7 @@ export function ContractBoard() {
       title="Contracts"
       onClose={() => openOverlay(null)}
       aside={<>
-        <p className="text-sm text-ink-3">{free ? 'Pick your next client.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
+        <p className="flex-[1_1_9rem] text-sm text-ink-3">{free ? 'Pick your next client.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
         <Reroll />
       </>}
     >
