@@ -84,6 +84,9 @@ Refusals are `{ error: { code, message, retryMs? } }`:
   time is counted from.
 - **Minigames while something else happens:** another file, a sheet on top, a second finger, a scrolling page, an agent who
   finishes the bug. The browser tests in `tests/e2e` hold these cases.
+- **Escape and focus.** `useUpkeep` in `game.tsx` alone decides what Escape closes, from the top down; a puzzle that uses the key
+  stops it first. What opens on top takes the focus with `useFocus`, which also gives it back.
+- **Times from the database.** A clock can be set back, so a stored time may lie in the future. It must not block anybody.
 - **Small screens.** The page itself never scrolls (`overflow: hidden`), so whatever a sheet cuts off is lost to the player
   without any scrollbar to tell. The size tests in `game.spec.ts` look inside the sheets for this reason.
 

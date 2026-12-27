@@ -34,4 +34,5 @@ Open http://localhost:3000. The first start creates a real PostgreSQL in `.data/
 `src/lib` audio, particles, dragging · `tests` · `docs` · `references` research notes.
 
 Start with [ARCHITECTURE](docs/ARCHITECTURE.md) and [GAME_DESIGN](docs/GAME_DESIGN.md). To put it online, see
-[DEPLOYMENT](docs/DEPLOYMENT.md). What was tested and what was not is in [QA_REPORT](docs/QA_REPORT.md).
+[DEPLOYMENT](docs/DEPLOYMENT.md). What was tested and what was not is in [QA_REPORT](docs/QA_REPORT.md),
+what the clean-up of December 2026 changed in [CLEANUP_REPORT](docs/CLEANUP_REPORT.md).

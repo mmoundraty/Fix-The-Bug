@@ -7,9 +7,9 @@ game, and by looking at screenshots. **No person has played the game yet, and no
 
 | Check | Result |
 |---|---|
-| Unit tests | 210 passed |
+| Unit tests | 213 passed |
 | Integration tests, real PostgreSQL | 34 passed |
-| Browser tests, production build | 76 passed |
+| Browser tests, production build | 83 passed |
 | TypeScript strict, ESLint | No errors, no warnings |
 | `npm run build` without any configuration | Works |
 | `npm run dev` | Every screen, dialog and puzzle opened once: no warnings from React, no errors |
@@ -24,7 +24,7 @@ game, and by looking at screenshots. **No person has played the game yet, and no
 - **Bad connections:** answers that are late, cut off, lost or refused; the database gone for a while. The page waits, repeats and carries on.
 - **Agents:** assignment, stopping, specialties, tokens, training, failures, reviews, regressions, orchestrator, automatic delivery and intake, dismissal, time away.
 - **Screens** from 1920 down to 360 px and phones held sideways: nothing is cut off or covered. At 320 px the first contract can be finished.
-- **Keyboard** reaches every main screen; Escape closes screens and benches. Reduced motion is applied. Volume settings persist.
+- **Keyboard** finishes all fifteen puzzles, at difficulty 2 and 5, and reaches every main screen; Escape closes screens and benches. Reduced motion is applied. Volume settings persist.
 - **Pressing everything at random** for minutes, with two tabs and a failing network: money on screen, on the server and after a reload always agreed.
 - **Workbench pages** answer 404 in production.
 
@@ -32,7 +32,6 @@ game, and by looking at screenshots. **No person has played the game yet, and no
 - **Sound:** synthesised and recorded effects, three volume groups. Checked for level, clipping and wiring by measurement only.
 - **Supabase sign-in and hosting:** the real library is tested against a stand-in, never against a real project. Built-in accounts are tested.
 - **Touch:** emulated, not on a device.
-- **Keyboard inside minigames:** the browser suite plays corruption and syntax errors with it, the other thirteen were played during development.
 - **Late game (level 60 and up):** simulated and seen in screenshots, not played through in a browser.
 - **Screen readers:** roles and labels are set, never tried with one.
 - **Difficulty and par times:** estimates.
@@ -58,6 +57,7 @@ These work as built, but not as the game says or as a player would expect. Each 
 - In the busiest offices on phones, the leftmost desks are cropped. Everybody can be reached through "Team".
 - At 320 px the names of contracts are cut short.
 - Signing in or out in one tab does not tell the other tabs. They notice with their next action.
+- Whoever tells an agent to stop and then repairs that bug has the time since "Stop" counted, so a personal best can be missed.
 - A bug held open for more than three minutes can be taken by an agent. The player's answer counts all the same if it comes first.
 - Up to about 1% of repairs change nothing visible in the client's product picture.
 - The request budget per player is kept per server process.
