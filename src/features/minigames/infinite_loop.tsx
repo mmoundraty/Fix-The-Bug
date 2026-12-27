@@ -4,14 +4,16 @@ import { Icon } from '@/components/icons';
 import syntax from '@/features/debugging/editor.module.css';
 import { EFFECTS } from '@/game/config/equipment';
 import { away, condition, infinite_loop, inOrder, turn, type InfiniteLoopSolution, type InfiniteLoopSpec, type LoopRing } from '@/game/puzzles/infinite_loop';
-import { audio, type LoopHandle } from '@/lib/audio';
+import { audio } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
+import { meantForOthers } from '@/lib/keys';
 import { prefersReducedMotion } from '@/lib/motion';
 import { animateDial, dialSize, MARGIN, SLOT, type DialState } from './infinite_loop-dial';
 import { Clamp, ringPath, rust, Side, spoke, Top } from './infinite_loop-shapes';
 import css from './infinite_loop.module.css';
 import type { MinigameProps } from './types';
+import { useHum } from './use-hum';
 
 const CAPS = ['#f3eddd', '#eae3d2', '#ddd5c1', '#cfc6b0'];
 const NAMES: Record<LoopRing['part'], string> = { start: 'the start value', test: 'the comparison', limit: 'the limit', step: 'the step' };
@@ -39,7 +41,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
   const [stacked, setStacked] = useState(compact);
   const state = useRef<DialState & { solved: boolean }>({ at, lean: rings.map(() => 0), held: rings.map(() => false), solved: false });
   const dial = useRef<ReturnType<typeof animateDial>>(null);
-  const hum = useRef<LoopHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const goal = useRef<HTMLButtonElement>(null);
@@ -55,6 +56,8 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
   /** The ring in the hand, and whatever it drags along. */
   const moves = held === null ? [] : turn(spec, rings.map(() => 0), held, 1);
 
+  // A program that never stops running. The silence afterwards is half the relief.
+  useHum(root, solved ? 0 : 0.2);
   useLayoutEffect(() => {
     const motion = animateDial(
       spec,
@@ -76,9 +79,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
       },
     );
     dial.current = motion;
-    // A program that never stops running. The silence afterwards is half the relief.
-    const running = (hum.current = audio.loop('run'));
-    running.set(0.2);
     const observer = new ResizeObserver(() => {
       const narrow = root.current!.clientWidth < STACK_BELOW;
       setStacked(narrow);
@@ -89,7 +89,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     return () => {
       observer.disconnect();
       motion.stop();
-      running.stop();
     };
   }, [spec, rings, links]);
 
@@ -110,7 +109,6 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     setSolved(true);
     setHeld(null);
     setPicked(null);
-    hum.current?.stop();
     dial.current?.escape();
     onSolve(s.at.map((notch) => ((notch % notches) + notches) % notches));
     return true;
@@ -143,6 +141,7 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
     audio.sfx('grab');
     dial.current?.wake();
     startDrag(e, {
+      still: true,
       onMove(p) {
         if (s.solved) return;
         const now = Math.atan2(p.y - cy, p.x - cx);
@@ -151,20 +150,20 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
         // Right on the centre a hair's breadth is half a turn.
         if (Math.hypot(p.x - cx, p.y - cy) > 14) follow(i, (x += (turned * notches) / (Math.PI * 2)));
       },
-      onEnd({ dx, dy }) {
+      onEnd({ tap }, cancelled) {
         if (s.solved) return;
         s.lean = rings.map(() => 0);
         s.held = rings.map(() => false);
         setHeld(null);
         // A plain tap is a small turn.
-        if (Math.hypot(dx, dy) < 5) step(i, 1);
+        if (tap && !cancelled) step(i, 1);
         dial.current?.wake();
       },
     });
   };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || state.current.solved || (e.target as Element).closest?.('input,textarea,[role=dialog]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state.current.solved || meantForOthers(e, root.current)) return;
     const way = { ArrowRight: 1 as const, ArrowLeft: -1 as const }[e.key];
     const hop = { ArrowUp: 1, ArrowDown: -1 }[e.key];
     if (!way && !hop) return;
@@ -221,7 +220,7 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
           <path d={Array.from({ length: 11 }, (_, k) => spoke(((k + 1) * Math.PI) / 6, radius - 6.5, radius - 6)).join('')} className={css.rivets} style={{ '--z': '1.5px' } as React.CSSProperties} />
           <path d={`M${radius - 14} -8l12 8l-12 8z`} className={css.arrow} />
         </g>
-        {rings.map((ring, i) => (
+        {rings.map((_, i) => (
           <g key={i} ref={(el) => void (sides.current[i] = el)} className={css.ring} data-open={isOpen(i) || undefined} style={{ '--i': i } as React.CSSProperties}>
             <Side d={ringPath(hub + i * pitch + GROOVE, hub + (i + 1) * pitch - GROOVE, SLOT)} />
           </g>

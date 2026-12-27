@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet } from '@/components/sheet';
 import type { Settings as Preferences } from '@/game/types';
 import { audio } from '@/lib/audio';
@@ -52,10 +52,9 @@ function Fader({ id, name }: { id: 'music' | 'sfx' | 'ui'; name: string }) {
   const settings = useGame((s) => s.snap.settings);
   const [value, setValue] = useState(settings[id]);
   const save = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(save.current), []);
   const move = (next: number) => {
     setValue(next);
-    // Heard at once; stored when the hand rests.
+    // Heard at once; stored when the hand rests, even if this screen is closed by then.
     audio.setVolumes({ ...useGame.getState().snap.settings, [id]: next });
     clearTimeout(save.current);
     save.current = setTimeout(() => {

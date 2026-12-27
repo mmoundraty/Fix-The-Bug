@@ -3,14 +3,17 @@
 //   npm run test:e2e -- --no-build lab    reuse the last build, only files matching "lab"
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-
-process.env.DATABASE_URL = `postgresql://postgres@127.0.0.1:${process.env.LOCAL_PG_PORT ?? 54329}/fixthebug_e2e`;
-process.env.BASE_URL = 'http://localhost:3100';
-const { ROOT } = await import('./env');
-const { createDatabase, migrateAndSeed, startLocalDb } = await import('./db');
-const { oneAtATime, withServer } = await import('./server');
+import { createDatabase, migrateAndSeed, startLocalDb } from './db';
+import { ROOT, localUrl } from './env';
 
 const args = process.argv.slice(2);
+// These tests start games and sign people up. Whatever .env says, that happens here and not in a real project.
+if (process.env.NEXT_PUBLIC_SUPABASE_URL && args.includes('--no-build')) throw new Error('The last build may talk to Supabase. Run the tests without --no-build.');
+process.env.NEXT_PUBLIC_SUPABASE_URL = '';
+process.env.DATABASE_URL = localUrl('fixthebug_e2e');
+process.env.BASE_URL = 'http://localhost:3100';
+const { oneAtATime, withServer } = await import('./server');
+
 const node = (file: string, ...rest: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'node_modules', file), ...rest], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
 if (!args.includes('--no-build'))
   await oneAtATime(async () => {

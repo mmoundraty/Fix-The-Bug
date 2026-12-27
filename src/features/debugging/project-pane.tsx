@@ -11,6 +11,7 @@ import css from './panes.module.css';
 export function ProjectPane({ contract }: { contract: Contract }) {
   const pending = useGame((s) => s.pending);
   const fileIndex = useGame((s) => s.fileIndex);
+  const openBug = useGame((s) => s.openBug);
   const snap = useGame((s) => s.snap);
   const info = contractInfo(contract);
   const active = activeContracts({ snap });
@@ -45,6 +46,8 @@ export function ProjectPane({ contract }: { contract: Contract }) {
                 aria-current={file.index === fileIndex}
                 aria-label={`${file.path}, ${clean ? 'clean' : `${left.length} to fix`}`}
                 onClick={() => {
+                  // Already there, with something in hand.
+                  if (file.index === fileIndex && openBug !== null) return;
                   openFile(file.index);
                   const next = nextBug(contract, { fileIndex: file.index, index: -1 });
                   if (next?.fileIndex === file.index) goToBug(contract, next);

@@ -5,7 +5,8 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type BrokenFunctionSolution, type BrokenFunctionSpec, broken_function } from '@/game/puzzles/broken_function';
 import { audio, ladder } from '@/lib/audio';
 import { type DragState, nearest, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import { Cable, CableRig } from './broken_function-cables';
 import css from './broken_function.module.css';
 import { Hole, PAINTS, Peg, paintVars } from './broken_function-shapes';
@@ -17,7 +18,6 @@ const CRUST = [
   ['...........#', '.o....oo.o##', '...o########', '.....###o###', '...o.#######', '......oo.###', '..........o#'],
   ['.......o.o##', '....o.######', '.o..o###o###', '......######', '....o##.####', '..o....oo###', '.........###'],
 ].map((rows) => ({ ink: tracePixels(rows, '#'), tone: tracePixels(rows, 'o') }));
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const REACH = 50;
 /** Fingers hide what they hold, so a dragged peg floats this far above them. */
 const LIFT = 24;
@@ -55,6 +55,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     c.goal.x = c.from.x + (board.current!.dataset.compact ? 30 : 42);
     c.goal.y = c.from.y + 9;
     c.seated = c.live = false;
+    c.onArrive = undefined;
   };
 
   useLayoutEffect(() => {
@@ -80,7 +81,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const stir = setInterval(() => {
       const loose = r.cables.filter((c) => !c.seated && !c.held);
       const c = loose[(Math.random() * loose.length) | 0];
-      if (!c || document.hidden) return;
+      if (!c || prefersReducedMotion() || unseen(board.current)) return;
       c.v.y -= 90;
       c.v.x += 60;
       r.wake();
@@ -103,10 +104,6 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     onProgress(done / outputs.length);
     return done;
   };
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const unplug = (i: number) => {
     const c = rig.current!.cables[i]!;
     c.seated = c.live = false;
@@ -124,14 +121,14 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
       const done = link(i, k);
       audio.sfx('connect', { pitch: ladder(done - 1) });
       const { body, light } = PAINTS[outputs[i]!.color]!;
-      burst(socket, { count: 16, colors: [body, light, '#fff'], speed: 210, size: 5 });
-      burst(socket.parentElement!.lastElementChild!, { count: 12, colors: RUST, speed: 150, size: 6 });
+      fx.burstOn(socket, { count: 16, colors: [body, light, '#fff'], speed: 210, size: 5 });
+      fx.burstOn(socket.parentElement!.lastElementChild!, { count: 12, colors: RUST, speed: 150, size: 6 });
       if (done < outputs.length) return;
       setSolved(true);
       onSolve(plugged.current as number[]);
       rig.current!.surge();
       finale.current = setTimeout(() => {
-        burst(screen.current!, { count: 26, speed: 260, size: 6 });
+        fx.burstOn(screen.current!, { count: 26, speed: 260, size: 6 });
         audio.sfx('test_pass', { pitch: 12, gain: 0.5 });
       }, 560);
     };
@@ -141,7 +138,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const c = rig.current!.cables[i]!;
     const socket = sockets.current[k]!;
     audio.sfx('reject');
-    socket.animate([{ translate: '0' }, { translate: '5px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 240 });
+    nudge(socket, [{ translate: '0' }, { translate: '5px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 240 });
     socket.dataset.wrong = '';
     setTimeout(() => delete socket.dataset.wrong, 420);
     c.v.x = -620;
@@ -159,7 +156,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     const all = spots();
     const mine = all[answer[i]!]!;
     const others = all.filter((s) => s !== mine);
-    const grip = { x: e.clientX - box.left - c.at.x, y: e.clientY - box.top - c.at.y };
+    const start = { ...c.at };
     let marked: Element | null | undefined;
     let ticks = 0;
     const mark = (next?: Element | null) => {
@@ -169,9 +166,9 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
       marked = next;
     };
     const lift = e.pointerType === 'touch' ? LIFT : 0;
-    const tip = ({ x, y, dx, dy }: DragState) => ({
-      x: Math.max(20, Math.min(box.width - 20, x - box.left - grip.x)),
-      y: Math.max(20, Math.min(box.height - 20, y - box.top - grip.y - lift * Math.min(1, Math.hypot(dx, dy) / 30))),
+    const tip = ({ dx, dy }: DragState) => ({
+      x: Math.max(20, Math.min(box.width - 20, start.x + dx)),
+      y: Math.max(20, Math.min(box.height - 20, start.y + dy - lift * Math.min(1, Math.hypot(dx, dy) / 30))),
     });
     c.onArrive = undefined;
     c.held = true;
@@ -229,6 +226,7 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     if (solved || (!step && !act && !(e.key === 'Escape' && aim !== null))) return;
     e.preventDefault();
     e.stopPropagation();
+    if (act && e.repeat) return;
     const c = rig.current!.cables[i]!;
     if (plugged.current[i] !== null) unplug(i);
     if (act && aim !== null) {

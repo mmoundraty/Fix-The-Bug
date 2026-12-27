@@ -3,10 +3,12 @@ import { useEffect, useRef } from 'react';
 import { AGENTS } from '@/game/config/agents';
 import { EFFECTS } from '@/game/config/equipment';
 import { FEATURES, MAX_LEVEL, careerStage, xpToNext } from '@/game/config/levels';
-import { contractSlots } from '@/game/engine/world';
+import { comboPay } from '@/game/engine/rewards';
+import { canTakeOffer } from '@/game/engine/world';
 import { audio } from '@/lib/audio';
 import { compact, money } from '@/lib/format';
-import { type Overlay, activeContracts, comboNow, comboPay, goTo, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
+import { prefersReducedMotion } from '@/lib/motion';
+import { type Overlay, activeContracts, comboEnds, comboNow, goTo, isBare, openOverlay, serverNow, tokensNow, useGame } from '@/stores/game';
 import { SkipIntro } from '@/features/tutorial/guide';
 import { Counter } from './counter';
 import { Icon, type IconName } from './icons';
@@ -43,9 +45,9 @@ export function TopBar() {
   const player = useGame((s) => s.snap.player);
   const link = useGame((s) => s.link);
   const agents = useGame((s) => s.snap.agents.length);
-  const fresh = useGame((s) => s.snap.player.stats.handFixes === 0 && Object.keys(s.pending).length === 0);
+  const bare = useGame(isBare);
   const need = xpToNext(player.level);
-  if (fresh) return <div className={css.bar} data-empty><SkipIntro /></div>;
+  if (bare) return <div className={css.bar} data-empty><SkipIntro /></div>;
   return (
     <header className={css.bar}>
       <button type="button" className={css.level} data-hud="xp" onClick={() => (press(), openOverlay('career'))} title={careerStage(player.level).title}>
@@ -86,7 +88,7 @@ export function Nav({ className = '' }: { className?: string }) {
   const { level } = snap.player;
   const reviews = snap.jobs.filter((j) => j.status === 'review').length;
   const badges: Partial<Record<string, number>> = {
-    contracts: activeContracts({ snap }).length < contractSlots(snap) ? 1 : 0,
+    contracts: canTakeOffer(snap) ? 1 : 0,
     team: reviews,
     career: snap.challenges.filter((c) => c.claimedAt === null && c.progress >= c.goal).length,
   };
@@ -99,6 +101,7 @@ export function Nav({ className = '' }: { className?: string }) {
           type="button"
           className={css.item}
           data-nav={id}
+          aria-label={badges[id] && id !== 'contracts' ? `${label}, ${badges[id]}` : label}
           aria-current={here === id ? 'page' : undefined}
           onClick={() => {
             press();
@@ -119,32 +122,35 @@ export function Nav({ className = '' }: { className?: string }) {
 /** Consecutive repairs pay more. The bar shows how long the streak will wait. */
 export function Combo() {
   const snap = useGame((s) => s.snap);
+  const ends = useGame(comboEnds);
   const bar = useRef<HTMLElement>(null);
   const el = useRef<HTMLDivElement>(null);
-  const combo = comboNow({ snap });
+  const combo = useGame((s) => comboNow(s));
   const last = useRef(0);
   useEffect(() => {
-    if (combo < 2) return;
-    if (combo > last.current) el.current?.animate([{ scale: 1.3 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.34,1.42,.64,1)' });
+    if (combo < 2) return void (last.current = 0);
+    // A slower kind of bug can pick up a streak that a quick one would have lost.
+    el.current!.hidden = false;
+    if (combo > last.current && !prefersReducedMotion()) el.current?.animate([{ scale: 1.3 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.34,1.42,.64,1)' });
     last.current = combo;
-    const window_ = EFFECTS.comboWindowMs[snap.equipment.coffee]! + 15_000;
+    const from = snap.player.lastFixAt!;
     const timer = setInterval(() => {
-      const left = 1 - (serverNow() - snap.player.lastFixAt!) / window_;
+      const left = 1 - (serverNow() - from) / (ends - from);
       if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0, left)})`;
       if (left <= 0) {
         clearInterval(timer);
         last.current = 0;
-        el.current?.setAttribute('hidden', '');
+        el.current!.hidden = true;
         audio.sfx('combo_lost', { gain: 0.5 });
       }
     }, 200);
     return () => clearInterval(timer);
-  }, [combo, snap]);
+  }, [combo, ends, snap]);
   if (combo < 2) return null;
   return (
-    <div ref={el} key={combo > 1 ? 'on' : 'off'} className={css.combo}>
+    <div ref={el} className={css.combo}>
       <b>{combo}x</b>
-      <span>combo<br />+{Math.round((comboPay({ snap }, combo) - 1) * 100)}% pay</span>
+      <span>combo<br />+{Math.round((comboPay(snap, combo) - 1) * 100)}% pay</span>
       <i ref={bar} />
     </div>
   );

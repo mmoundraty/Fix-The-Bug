@@ -62,7 +62,7 @@ export const bed = (c: { wood: string; sheet: string; blanket: string; fold: str
 });
 
 /** Low open bookcase. */
-export function books(p: Pen, x: number, y: number, z: number, count: number, seed: number) {
+function books(p: Pen, x: number, y: number, z: number, count: number, seed: number) {
   const colors = ['#c65a3c', '#d9b25f', '#4f7f8f', '#e6dcc4', '#6a5b8f', '#7d9a5a'];
   const row: [u: number, w: number, h: number][] = [];
   for (let i = 0, u = 0; i < count; i++) {

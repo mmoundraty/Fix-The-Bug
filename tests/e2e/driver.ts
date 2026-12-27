@@ -1,5 +1,5 @@
 // Plays the game the way a person does: with a pointer, on the real page.
-import type { Locator, Page } from '@playwright/test';
+import { type Locator, type Page, expect } from '@playwright/test';
 
 const box = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -43,11 +43,12 @@ export const middle = async (l: Locator) => {
 
 /** Drags the right keycap into every gap of the open syntax puzzle. */
 export async function fillGaps(page: Page) {
-  while (await page.locator('[data-target="syntax-slot"]').count()) {
-    const slot = page.locator('[data-target="syntax-slot"]').first();
-    const char = await slot.getAttribute('data-char');
+  const slots = page.locator('[data-target="syntax-slot"]');
+  for (let left = await slots.count(); left; left = await slots.count()) {
+    const char = await slots.first().getAttribute('data-char');
     const key = page.locator(`[data-key="${char}"]:not([data-used])`).first();
-    await drag(page, await middle(key), await middle(slot));
-    await page.waitForTimeout(220);
+    await drag(page, await middle(key), await middle(slots.first()));
+    // The gap closes when the keycap has landed, however long that takes on a busy computer.
+    await expect(slots).not.toHaveCount(left);
   }
 }

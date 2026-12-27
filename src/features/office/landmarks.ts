@@ -191,7 +191,7 @@ export const glassPane = (w: number, h: number, frame: string): Prop => ({
 
 /** The company mark: a bug with a tick through it. In pixels, like everything the company makes. */
 const MARK = ['.#.......#.', '..#.....#..', '...#####...', '#.#######.#', '.##.###.##.', '..#######..', '###.....###', '..#######..', '.#########.', '#..#####..#', '..#.....#..'];
-export function mark(f: Face, u: number, v: number, px: number, color: string, tick: string) {
+function mark(f: Face, u: number, v: number, px: number, color: string, tick: string) {
   f.pixels(u, v, px, MARK, color, { raw: true });
   f.line([[u + px * 6.2, v + px * 3.4], [u + px * 8.4, v + px * 1], [u + px * 13, v + px * 7]], tick, px * 62, { raw: true });
 }

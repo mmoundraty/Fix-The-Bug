@@ -7,7 +7,6 @@ import type { ContractKey } from '@/game/config/contracts';
 import type { Modifier } from '@/game/config/economy';
 import { EQUIPMENT_KEYS, type EquipmentKey } from '@/game/config/equipment';
 import { type CosmeticKey, DEFAULT_COSMETICS } from '@/game/config/office';
-import { weekKey } from '@/game/engine/world';
 import type { Agent, Bug, Contract, Hotfix, Job, Settings, World } from '@/game/types';
 import type { Tx } from './db';
 
@@ -16,7 +15,7 @@ const date = (n: number | null) => (n === null ? null : new Date(n));
 /** Finished jobs kept from one save. A long night produces thousands; history only needs the latest. */
 const MAX_JOB_HISTORY = 150;
 
-export async function loadWorld(tx: Tx, playerId: string, now: number): Promise<World> {
+export async function loadWorld(tx: Tx, playerId: string): Promise<World> {
   // One table at a time: a transaction has a single connection, and an `include` with several relations would query it in parallel.
   const mine = { where: { playerId } };
   const p = await tx.playerProfile.findUniqueOrThrow({ where: { id: playerId } });
@@ -30,7 +29,9 @@ export async function loadWorld(tx: Tx, playerId: string, now: number): Promise<
   const masteries = await tx.bugMastery.findMany(mine);
   const records = await tx.personalRecord.findMany(mine);
   const agents = await tx.playerAgent.findMany({ where: { playerId, leftAt: null }, orderBy: { hiredAt: 'asc' } });
-  const challenges = await tx.weeklyChallenge.findMany({ where: { playerId, periodKey: weekKey(now) }, orderBy: { key: 'asc' } });
+  // The latest week there is, not this week: what was finished and never collected is paid when the new one begins.
+  const latest = await tx.weeklyChallenge.findFirst({ where: { playerId }, orderBy: { periodKey: 'desc' } });
+  const challenges = latest ? await tx.weeklyChallenge.findMany({ where: { playerId, periodKey: latest.periodKey }, orderBy: { key: 'asc' } }) : [];
   const contracts = await tx.playerContract.findMany({
     where: { playerId, status: { in: ['offered', 'active'] } },
     orderBy: [{ acceptedAt: 'asc' }, { slot: 'asc' }],

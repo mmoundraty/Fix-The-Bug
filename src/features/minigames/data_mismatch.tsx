@@ -4,9 +4,9 @@ import { Icon, tracePixels } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { type DataMismatchSolution, type DataMismatchSpec, type Kind, data_mismatch, dataMismatchRows, kindOf } from '@/game/puzzles/data_mismatch';
 import { audio } from '@/lib/audio';
-import { springTo, startDrag } from '@/lib/drag';
+import { center, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion } from '@/lib/motion';
 import css from './data_mismatch.module.css';
 import type { MinigameProps } from './types';
 
@@ -37,10 +37,6 @@ const FLICK = 180;
 /** The pull of a free cell, in px. */
 const REACH = 80;
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
-const center = (el: Element) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
 
 /** Values lie around in a heap. Flick each one up into the column for its kind until they form a table. */
 export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: MinigameProps<DataMismatchSpec, DataMismatchSolution>) {
@@ -91,7 +87,7 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
         for (const [x, angle] of [[spot.left + 8, Math.PI], [spot.right - 8, 0]] as const) {
           fx.burst(x, spot.top + spot.height / 2, { count: 7, colors: [HUES[columns[c]!], '#e8ebf5', '#52dc8f'], angle, spread: 1.1, speed: 170, size: 4 });
         }
-        cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+        if (!prefersReducedMotion()) cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
         setCells((all) => all.with(at, i));
         const left = chips.current.filter((chip) => chip && !('sorted' in chip.dataset)).length;
         onProgress(1 - left / records.length);
@@ -109,8 +105,9 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
       if (!el.isConnected) return;
       audio.sfx('reject', { pan });
       el.dataset.hint = '';
-      cols.current[c]!.animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 230 });
-      cols.current[c]!.querySelector('code')!.animate([{ color: '#ffb640', transform: 'scale(1.28)' }, { color: '#ffb640', transform: 'scale(1.1)', offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
+      nudge(cols.current[c], [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 230 });
+      const grow = (scale: number) => ({ color: '#ffb640', ...(calm ? {} : { transform: `scale(${scale})` }) });
+      cols.current[c]!.querySelector('code')!.animate([grow(1.28), { ...grow(1.1), offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
     }, calm ? 0 : 120);
     void el.animate(
       [
@@ -129,8 +126,9 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (solved || e.button > 0) return;
     const el = e.currentTarget;
+    // One chip in two hands, or in a hand and called by a key, would take up two cells.
+    if (solved || e.button > 0 || 'held' in el.dataset) return;
     for (const a of el.getAnimations()) if (!(a instanceof CSSTransition)) a.cancel();
     el.style.transform = '';
     const home = center(el);
@@ -171,17 +169,17 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
         clearTimeout(still);
         still = setTimeout(() => el.style.setProperty('--tilt', '0deg'), 60);
       },
-      onEnd({ dx, dy, vx, vy }, cancelled) {
+      onEnd({ dx, dy, scrolled, vx, vy, tap }, cancelled) {
         clearTimeout(still);
         el.style.setProperty('--tilt', '0deg');
         delete el.dataset.held;
         mark(null);
-        const c = cancelled ? null : heading(home.x + dx, home.y + dy, vx, vy);
-        if (c !== null) return send(i, c, el, home);
+        const c = cancelled || tap ? null : heading(home.x + dx, home.y + dy, vx, vy);
+        if (c !== null) return send(i, c, el, { x: home.x, y: home.y - scrolled });
         audio.sfx('drop');
         void springTo(el, 'none', { ms: 200 });
         // A plain tap points at the places it could go.
-        if (Math.hypot(dx, dy) < 6) for (const col of cols.current) col?.animate([{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        if (tap) for (const col of cols.current) nudge(col, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       },
     });
   };
@@ -196,7 +194,7 @@ export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: Minig
       return mark(aim.current);
     }
     const c = columns[number] ? number : ['Enter', ' ', 'ArrowUp'].includes(e.key) ? aim.current : null;
-    if (c === null || e.repeat || solved || 'flying' in el.dataset) return;
+    if (c === null || e.repeat || solved || 'flying' in el.dataset || 'held' in el.dataset) return;
     e.preventDefault();
     mark(null);
     send(i, c, el, center(el));

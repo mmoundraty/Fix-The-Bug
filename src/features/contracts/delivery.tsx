@@ -3,27 +3,26 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { ECONOMY } from '@/game/config/economy';
 import { contractInfo } from '@/game/engine/project';
-import type { Contract, GameEvent } from '@/game/types';
+import type { Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { duration, money } from '@/lib/format';
 import { fx } from '@/lib/fx';
 import { prefersReducedMotion } from '@/lib/motion';
+import type { Receipt } from '@/stores/game';
 import css from './delivery.module.css';
 import { AppPreview } from './preview';
 import { LevelCard } from '@/components/level-up';
 
-type Delivered = Extract<GameEvent, { type: 'delivered' }>;
-
 /** The product, broken on one side of the handle and working on the other. */
 function BeforeAfter({ contract }: { contract: Contract }) {
   const [split, setSplit] = useState(1);
-  const box = useRef<HTMLDivElement>(null);
-  const held = useRef(false);
+  /** The player took the handle, so the opening sweep is over. */
+  const taken = useRef(false);
   useEffect(() => {
     if (prefersReducedMotion()) return setSplit(0.5);
     const start = performance.now() + 350;
     let frame = requestAnimationFrame(function step(now) {
-      if (held.current) return;
+      if (taken.current) return;
       const t = Math.min(1, Math.max(0, (now - start) / 1300));
       // Sweeps the grime away, overshoots, then rests a little left of centre.
       setSplit(1 - 0.84 * (1 - (1 - Math.min(1, t * 1.35)) ** 3) + 0.14 * Math.max(0, (t - 0.74) / 0.26));
@@ -31,31 +30,31 @@ function BeforeAfter({ contract }: { contract: Contract }) {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  const move = (e: React.PointerEvent) => {
-    if (!held.current) return;
-    const r = box.current!.getBoundingClientRect();
-    setSplit(Math.min(0.98, Math.max(0.02, (e.clientX - r.left) / r.width)));
+  const slide = (to: number) => {
+    taken.current = true;
+    setSplit(Math.min(0.98, Math.max(0.02, to)));
+  };
+  const drag = (e: React.PointerEvent) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    slide((e.clientX - r.left) / r.width);
   };
   return (
     <div
-      ref={box}
       className={css.compare}
       onPointerDown={(e) => {
-        held.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
-        move(e);
+        drag(e);
       }}
-      onPointerMove={move}
-      onPointerUp={() => (held.current = false)}
-      onPointerCancel={() => (held.current = false)}
+      onPointerMove={drag}
     >
       <AppPreview app={contract.key} client={contract.client} health={1} seed={contract.seed} className="block w-full" />
       <div className={css.broken} style={{ clipPath: `inset(0 ${(1 - split) * 100}% 0 0)` }}>
-        <AppPreview app={contract.key} client={contract.client} health={0.08} seed={contract.seed} live={false} className="block w-full" />
+        <AppPreview app={contract.key} client={contract.client} health={ECONOMY.baseHealth} seed={contract.seed} live={false} className="block w-full" />
       </div>
       <input
         type="range" min={2} max={98} value={Math.round(split * 100)} aria-label="Compare before and after"
-        className={css.range} onChange={(e) => ((held.current = true), setSplit(Number(e.target.value) / 100))}
+        className={css.range} onChange={(e) => slide(Number(e.target.value) / 100)}
       />
       <span className={css.handle} style={{ left: `${split * 100}%` }}><Icon name="arrow_left" size={16} /><Icon name="arrow_right" size={16} /></span>
       <span className={css.tag} style={{ left: 10, opacity: split > 0.22 ? 1 : 0 }}>Before</span>
@@ -65,7 +64,7 @@ function BeforeAfter({ contract }: { contract: Contract }) {
 }
 
 /** The pay-off: the finished product, then an itemised receipt, then the stamp. */
-export function Delivery({ contract, result, levels, onDone }: { contract: Contract; result: Delivered | null; levels: readonly number[]; onDone: (to: 'contracts' | 'office') => void }) {
+export function Delivery({ contract, result, levels, onDone }: Receipt & { onDone: (to: 'contracts' | 'office') => void }) {
   const info = contractInfo(contract);
   const [shown, setShown] = useState(0);
   const total = useRef<HTMLDivElement>(null);

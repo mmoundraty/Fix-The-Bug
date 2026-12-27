@@ -1,5 +1,5 @@
 // Cables as ropes of small weights, drawn on one canvas. Owns where every peg is; React only hears what got connected.
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 
 export interface Paint {
   body: string;
@@ -111,6 +111,7 @@ export class CableRig {
   }
 
   private tick = (now: number): void => {
+    if (unseen(this.canvas)) return void (this.frame = requestAnimationFrame(this.tick));
     const calm = prefersReducedMotion();
     this.spare += Math.min(0.05, (now - this.last) / 1000);
     this.flow += Math.min(0.05, (now - this.last) / 1000);

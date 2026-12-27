@@ -12,8 +12,8 @@ import type { Challenge } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { compact, duration, money } from '@/lib/format';
 import { fx } from '@/lib/fx';
-import { useNow } from '@/lib/use-now';
 import { openOverlay, send, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import css from './career.module.css';
 import { Records, Specimens, Trophies } from './collections';
 
@@ -130,7 +130,7 @@ function Reputation() {
       <p className={css.rank}>{rank.name}</p>
       <ol aria-label={`Rank ${rank.index + 1} of ${REP_RANKS.length}`}>{REP_RANKS.map((r, i) => <li key={r.name} data-on={i <= rank.index || undefined} />)}</ol>
       {rank.index > 0 && <p>Clients pay {Math.round(rank.index * ECONOMY.repRankPay * 100)}% more for your name.</p>}
-      {rank.next && <p>{compact(rank.next.at - reputation)} more to become {/^(Word|Household|Industry)/.test(rank.next.name) ? 'a ' : ''}{rank.next.name.toLowerCase()}.</p>}
+      {rank.next && <p>{compact(rank.next.at - reputation)} more to become {/^I/.test(rank.next.name) ? 'an ' : /^(Household|Legend)/.test(rank.next.name) ? 'a ' : ''}{rank.next.name.toLowerCase()}.</p>}
     </section>
   );
 }

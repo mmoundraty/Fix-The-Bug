@@ -3,7 +3,7 @@
 // World units are metres: x runs down-right, y runs down-left, z is up. The camera sits at (+, +, +), so a box shows
 // its top, its +y side (left on screen) and its +x side (right on screen). Light always comes from the upper left:
 // tops are brightest, +y sides are in half shade, +x sides are darkest.
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -60,7 +60,6 @@ export interface Shape {
   /** Part of the silhouette, as opposed to a detail drawn on a surface. */
   solid: boolean;
   kids?: Shape[];
-  style?: CSSProperties;
   node?: ReactNode;
 }
 
@@ -192,11 +191,11 @@ export class Pen {
   }
 
   /** Shapes that move or blink together. */
-  group(cls: string, draw: (p: Pen) => void, style?: CSSProperties): this {
+  group(cls: string, draw: (p: Pen) => void): this {
     const outer = this.shapes;
     this.shapes = [];
     draw(this);
-    outer.push({ d: '', key: '', color: '', ink: { cls }, rect: EVERYWHERE, solid: false, kids: this.shapes, style });
+    outer.push({ d: '', key: '', color: '', ink: { cls }, rect: EVERYWHERE, solid: false, kids: this.shapes });
     this.shapes = outer;
     return this;
   }
@@ -298,7 +297,7 @@ export function paint(shapes: readonly Shape[]): ReactNode {
     if (s.node) return <Fragment key={i}>{s.node}</Fragment>;
     if (s.kids) {
       return (
-        <g key={i} className={s.ink.cls} style={s.style}>
+        <g key={i} className={s.ink.cls}>
           {paint(s.kids)}
         </g>
       );

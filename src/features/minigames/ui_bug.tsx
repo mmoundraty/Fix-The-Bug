@@ -1,18 +1,18 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { GRID, jobs, PAINTS, type UiBugSolution, type UiBugSpec, type UiPiece } from '@/game/puzzles/ui_bug';
 import { audio } from '@/lib/audio';
-import { nearest, springTo, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { center, nearest, springTo, startDrag } from '@/lib/drag';
+import { RUST, fx } from '@/lib/fx';
+import { nudge } from '@/lib/motion';
 import { FACES } from './ui_bug-faces';
 import type { MinigameProps } from './types';
 import css from './ui_bug.module.css';
 
 /** How near its outline a piece has to come, in px, before the outline pulls. */
 const REACH = 34;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const TINTS: Record<(typeof PAINTS)[number], string[]> = {
   mint: ['#7fdcb5', '#3d8f6d'], coral: ['#ff8a73', '#b04a38'], sky: ['#7cc0ff', '#3a78b5'], lemon: ['#ffd76a', '#b3872a'], grape: ['#b09cff', '#6652bd'],
 };
@@ -55,6 +55,30 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const centre = (s: number) => ({ s, x: (slots[s]!.x + slots[s]!.w / 2) * cw, y: (slots[s]!.y + slots[s]!.h / 2) * ch });
     return { home: centre(pieces[i]!.home), targets: pieces.flatMap((p, k) => (loose[k] ? [centre(p.home)] : [])) };
   };
+  /** The nearest place to (x, y) where a hand can still get hold of the piece. */
+  const within = (i: number, x: number, y: number) => {
+    const { home } = layout(i);
+    const [room, view] = [screen.current!.parentElement!.parentElement!.getBoundingClientRect(), screen.current!.getBoundingClientRect()];
+    const keep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    return {
+      x: keep(home.x + x, room.left - view.left + 24, room.right - view.left - 24) - home.x,
+      y: keep(home.y + y, room.top - view.top + 24, room.bottom - view.top - 24) - home.y,
+    };
+  };
+  // Turning a phone shrinks the surface under a piece that was put down at its edge.
+  const fetchBack = useEffectEvent(() =>
+    els.current.forEach((el, i) => {
+      if (!el || !loose[i] || 'held' in el.dataset) return;
+      const from = where(el);
+      const to = within(i, from.x, from.y);
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 1) el.style.transform = css3(to.x, to.y, from.turn);
+    }),
+  );
+  useEffect(() => {
+    const observer = new ResizeObserver(fetchBack);
+    observer.observe(screen.current!);
+    return () => observer.disconnect();
+  }, []);
   const finish = () => {
     done.current++;
     onProgress(done.current / todo.all);
@@ -79,9 +103,9 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const [have, want] = [slots[pieces[i]!.home]!, slots[s]!];
     const wide = have.w - want.w;
     const tall = have.h - want.h;
-    const b = outlines.current[s]!.getBoundingClientRect();
+    const { x, y } = center(outlines.current[s]!);
     audio.sfx('reject');
-    fx.floater(b.left + b.width / 2, b.top + b.height / 2, Math.abs(wide) >= Math.abs(tall) ? (wide > 0 ? 'too wide' : 'too narrow') : tall > 0 ? 'too tall' : 'too short', 'var(--color-err)');
+    fx.floater(x, y, Math.abs(wide) >= Math.abs(tall) ? (wide > 0 ? 'too wide' : 'too narrow') : tall > 0 ? 'too tall' : 'too short', 'var(--color-err)');
     void springTo(el, css3(back.x, back.y, back.turn), { ms: 240 });
   };
   const repaint = (i: number, x: number, y: number) => {
@@ -101,12 +125,13 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const { coats: list, paint, home } = pieces[i]!;
     if (list && coats[i] !== null && paintOf(i) !== paint) return repaint(i, x, y);
     audio.sfx('press', { gain: 0.6 });
-    if (loose[i]) outlines.current[home]!.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 0.99 }, { scale: 1 }], { duration: 300 });
+    if (loose[i]) nudge(outlines.current[home], [{ scale: 1 }, { scale: 1.06 }, { scale: 0.99 }, { scale: 1 }], { duration: 300 });
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (act !== 'broken') return;
     const el = e.currentTarget;
+    // A second finger on the same piece would count it twice.
+    if (act !== 'broken' || e.button > 0 || 'held' in el.dataset) return;
     const from = where(el);
     const { home, targets } = layout(i);
     const own = pieces[i]!.home;
@@ -133,11 +158,11 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
         const pull = at?.s === own ? (1 - Math.hypot(x, y) / reach) * 0.85 : 0;
         el.style.transform = css3(x * (1 - pull), y * (1 - pull), from.turn * 0.6 * (1 - pull));
       },
-      onEnd({ x: px, y: py, dx, dy }, cancelled) {
+      onEnd({ x: px, y: py, dx, dy, tap: still }, cancelled) {
         delete el.dataset.held;
         const hit = near;
         mark(null);
-        if (!cancelled && Math.hypot(dx, dy) < 6) {
+        if (!cancelled && still) {
           if (loose[i]) void springTo(el, css3(from.x, from.y, from.turn), { ms: 160 });
           return tap(i, px, py);
         }
@@ -147,22 +172,20 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
         if (hit) return refuse(i, el, hit.s, from);
         audio.sfx('drop');
         // It stays where it is put, as long as it can still be reached.
-        const [room, view] = [screen.current!.parentElement!.parentElement!.getBoundingClientRect(), screen.current!.getBoundingClientRect()];
-        const keep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-        const x = keep(home.x + from.x + dx, room.left - view.left + 24, room.right - view.left - 24) - home.x;
-        const y = keep(home.y + from.y + dy, room.top - view.top + 24, room.bottom - view.top - 24) - home.y;
+        const { x, y } = within(i, from.x + dx, from.y + dy);
         void springTo(el, css3(x, y, from.turn), { ms: 160 });
       },
     });
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>, i: number) => {
-    if (act !== 'broken' || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.currentTarget;
+    // What the mouse holds would count twice.
+    if (act !== 'broken' || e.ctrlKey || e.metaKey || e.altKey || 'held' in el.dataset) return;
     if (e.key === 'Enter' || e.key === ' ') {
-      const b = el.getBoundingClientRect();
+      const { x, y } = center(el);
       e.preventDefault();
       e.stopPropagation();
-      return tap(i, b.left + b.width / 2, b.top + b.height / 2);
+      return tap(i, x, y);
     }
     const step = ARROWS[e.key];
     if (!step || !loose[i]) return;

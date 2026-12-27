@@ -5,7 +5,8 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type DependencySolution, type DependencySpec, dependency, joints } from '@/game/puzzles/dependency';
 import { audio, ladder } from '@/lib/audio';
 import { nearest, springTo, startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
+import { RUST, fx } from '@/lib/fx';
+import { nudge, unseen } from '@/lib/motion';
 import css from './dependency.module.css';
 import { Contents, Crumbs, Face, Slot, Tab, jointColors } from './dependency-parts';
 import type { MinigameProps } from './types';
@@ -14,7 +15,6 @@ type Seats = readonly (number | null)[];
 const REACH = 58;
 /** A seated package gives way after this many px, so a click does not pull it out. */
 const GRIP = 14;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const SIDES = { open: 'is free', holds: 'fits', wrong: 'does not fit' };
 
 const put = (seats: Seats, i: number, h: number | null): Seats => seats.map((v, at) => (at === h ? i : v === i ? null : v));
@@ -42,10 +42,6 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
   const reach = REACH * EFFECTS.magnet[equipment.mouse]!;
 
   const later = (ms: number, run: () => void) => void timers.current.push(setTimeout(run, ms));
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const clips = (k: number) => [...bench.current!.querySelectorAll<HTMLElement>(`[data-joint="${k}"]`)];
   /** How far a package has to travel from its place in the tray. */
   const offset = (i: number, h: number | null) => {
@@ -75,7 +71,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     // The current looks for a way across.
     const spark = setInterval(() => {
       const tip = bench.current!.querySelector('[data-tip]')?.getBoundingClientRect();
-      if (tip && !document.hidden) fx.burst(tip.right, tip.top + 2, { count: 4, colors: ['#c9e6ff', '#58b0ff'], speed: 110, size: 4, angle: -Math.PI / 2, spread: 0.9, life: 0.4 });
+      if (tip && !unseen(bench.current)) fx.burst(tip.right, tip.top + 2, { count: 4, colors: ['#c9e6ff', '#58b0ff'], speed: 110, size: 4, angle: -Math.PI / 2, spread: 0.9, life: 0.4 });
     }, 1700);
     const pending = timers.current;
     return () => {
@@ -99,7 +95,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
       later(70 + n * 90, () => {
         audio.sfx('connect', { pitch: ladder(held - fresh.length + n - heldAtFirst) });
         const gives = k ? (chain[k - 1] ?? tray[next[holes.indexOf(k - 1)]!])!.gives : source;
-        for (const clip of clips(k)) burst(clip, { count: 13, colors: jointColors(gives), speed: 200, size: 5 });
+        for (const clip of clips(k)) fx.burstOn(clip, { count: 13, colors: jointColors(gives), speed: 200, size: 5 });
       }),
     );
     if (after.some((j, k) => j === 'wrong' && before[k] !== 'wrong')) later(90, () => audio.sfx('reject', { gain: 0.7 }));
@@ -108,7 +104,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     setSolved(true);
     onSolve(next as number[]);
     later(600, () => {
-      burst(screen.current!, { count: 26, speed: 260, size: 6 });
+      fx.burstOn(screen.current!, { count: 26, speed: 260, size: 6 });
       audio.sfx('test_pass', { pitch: 12, gain: 0.5 });
     });
   };
@@ -122,14 +118,14 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     const bad = clash(i, h);
     if (bad >= 0) {
       audio.sfx('reject');
-      for (const clip of clips(bad)) clip.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 240 });
+      for (const clip of clips(bad)) nudge(clip, [{ translate: '0' }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 240 });
       const back = from !== null && seated[from] === null ? from : null;
       send(i, back);
       return back === null ? undefined : commit(put(seated, i, back));
     }
     const other = seated[h] ?? null;
     let next = put(seated, i, h);
-    if (other === null) burst(cells.current[h]!, { count: 9, colors: RUST, speed: 150, size: 5 });
+    if (other === null) fx.burstOn(cells.current[h]!, { count: 9, colors: RUST, speed: 150, size: 5 });
     else {
       // Whoever sat here trades places if it can.
       const trade = from !== null && next[from] === null && clash(other, from) < 0 ? from : null;
@@ -160,6 +156,8 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
       setHover(next && { i, h: next.h });
       if (next) audio.sfx('rotate_tick', { gain: 0.35, pitch: next.h * 2 });
     };
+    // The arrow keys may have left another one floating over its hole.
+    if (aim.current && hover && hover.i !== i) send(hover.i, null);
     aim.current = null;
     el.dataset.held = '';
     audio.sfx('grab');
@@ -182,13 +180,14 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
         clearTimeout(calm);
         calm = setTimeout(() => (box.style.rotate = '0deg'), 60);
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ dx, dy, tap }, cancelled) {
         clearTimeout(calm);
         delete el.dataset.held;
         box.style.rotate = '';
         setHover(null);
         if (!loose) return send(i, from);
-        const hit = cancelled || over.current ? null : nearest(start.e + dx, start.f + dy, targets, reach);
+        // With strong magnets even the tray is within reach of a hole.
+        const hit = cancelled || over.current || tap ? null : nearest(start.e + dx, start.f + dy, targets, reach);
         if (hit) land(i, hit.h, from);
         else putBack(i);
       },

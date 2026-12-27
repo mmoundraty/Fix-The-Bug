@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { HIGHEST, LOWEST } from '@/game/puzzles/test_failure';
 import { audio } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
+import { prefersReducedMotion } from '@/lib/motion';
 import css from './test_failure.module.css';
 
 /** How far the hand travels per number, in px. The ribs of the drum repeat at the same distance. */
@@ -75,7 +76,7 @@ export function Dial({ name, hue, value, locked, pull, onTurn, onHold }: DialPro
     e.preventDefault();
     cancelAnimationFrame(frame.current);
     turn(inside(value + step));
-    drum.current!.animate([{ transform: `translateX(${step > 0 ? -STEP : STEP}px)` }, { transform: 'none' }], { duration: 90, easing: 'ease-out' });
+    if (!prefersReducedMotion()) drum.current!.animate([{ transform: `translateX(${step > 0 ? -STEP : STEP}px)` }, { transform: 'none' }], { duration: 90, easing: 'ease-out' });
   };
 
   return (

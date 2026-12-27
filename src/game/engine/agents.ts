@@ -1,6 +1,6 @@
 // The agent engine. Jobs have a start, an end and a seed; outcomes are decided when time passes
 // the end. Nothing runs in the background: `settle` catches the world up whenever it is loaded.
-import { AGENTS, AGENT_MAX_LEVEL, type AgentType, agentXpToNext } from '../config/agents';
+import { AGENTS, AGENT_LEVEL_ACCURACY, AGENT_LEVEL_SPEED, AGENT_MAX_LEVEL, type AgentType, QUIRKS, STAT_UPGRADES, agentXpToNext } from '../config/agents';
 import { type BugType, bugValue } from '../config/bugs';
 import { ECONOMY } from '../config/economy';
 import { EFFECTS } from '../config/equipment';
@@ -8,30 +8,27 @@ import { FEATURES } from '../config/levels';
 import { chance, createRng, float, hashSeed, int, weighted } from '../rng';
 import type { Agent, AwayReport, Bug, Contract, Ctx, GameEvent, Job, JobKind, World } from '../types';
 import { type Emit, addXp, checkAchievements, count, deliver, earn, fixBug, refreshChallenges } from './rewards';
-import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, isHeld, offers, openBugs, roll, startContract, tokenCap } from './world';
 
 const working = (type: AgentType) => (w: Pick<World, 'agents'>) => w.agents.some((a) => a.type === type && !a.paused);
-export const hasOrchestrator = working('orchestrator');
+const hasOrchestrator = working('orchestrator');
 const hasSenior = working('senior');
+const hasTester = working('tester');
 
 /** An agent's effective numbers after level, upgrades, quirk and equipment. */
 export function agentPower(world: Pick<World, 'agents' | 'equipment'>, agent: Agent, away = false) {
   const def = AGENTS[agent.type];
-  let speed =
-    def.speed * (1 + 0.12 * agent.tiers.speed) * (1 + 0.02 * (agent.level - 1)) *
-    EFFECTS.agentSpeed[world.equipment.gpu]! * (hasOrchestrator(world) ? ECONOMY.orchestratorSpeed : 1);
-  let accuracy = def.accuracy + 0.025 * agent.tiers.accuracy + 0.003 * (agent.level - 1);
-  let tokens = def.efficiency * Math.pow(0.92, agent.tiers.efficiency);
-  if (agent.quirk === 'perfectionist') (speed *= 0.9), (accuracy += 0.05);
-  if (agent.quirk === 'speedrunner') (speed *= 1.15), (accuracy -= 0.04);
-  if (agent.quirk === 'frugal') tokens *= 0.8;
-  if (agent.quirk === 'night_owl' && away) speed *= 1.2;
+  const quirk = QUIRKS[agent.quirk];
+  const trained = (stat: 'speed' | 'accuracy' | 'context' | 'multitask') => STAT_UPGRADES[stat].step * agent.tiers[stat];
   return {
-    speed,
-    accuracy: Math.min(0.99, accuracy),
-    context: def.context + agent.tiers.context,
-    tokens,
-    slots: def.multitask + agent.tiers.multitask,
+    speed:
+      def.speed * (1 + trained('speed')) * (1 + AGENT_LEVEL_SPEED * (agent.level - 1)) *
+      EFFECTS.agentSpeed[world.equipment.gpu]! * (hasOrchestrator(world) ? ECONOMY.orchestratorSpeed : 1) *
+      (quirk.speed ?? 1) * ((away && quirk.awaySpeed) || 1),
+    accuracy: Math.min(ECONOMY.maxOdds, def.accuracy + trained('accuracy') + AGENT_LEVEL_ACCURACY * (agent.level - 1) + (quirk.accuracy ?? 0)),
+    context: def.context + trained('context'),
+    tokens: def.efficiency * Math.pow(STAT_UPGRADES.efficiency.step, agent.tiers.efficiency) * (quirk.tokens ?? 1),
+    slots: def.multitask + trained('multitask'),
   };
 }
 export type AgentPower = ReturnType<typeof agentPower>;
@@ -46,11 +43,11 @@ export function fit(type: AgentType, bug: BugType): 0 | 1 | 2 {
 export const canAttempt = (agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty'>) =>
   bug.difficulty <= power.context + 1 && fit(agent.type, bug.type) > 0;
 
-export function successChance(agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty' | 'attempts'>): number {
+function successChance(agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty' | 'attempts'>): number {
   const p =
     power.accuracy + (fit(agent.type, bug.type) === 2 ? ECONOMY.specialtyAccuracy : 0) -
-    Math.max(0, bug.difficulty - power.context) * 0.2 + bug.attempts * ECONOMY.retryBonus;
-  return Math.min(0.99, Math.max(0.3, p));
+    Math.max(0, bug.difficulty - power.context) * ECONOMY.stretchPenalty + bug.attempts * ECONOMY.retryBonus;
+  return Math.min(ECONOMY.maxOdds, Math.max(ECONOMY.minOdds, p));
 }
 
 type Task = { kind: JobKind; contract: Contract; bug?: Bug };
@@ -58,10 +55,10 @@ type Task = { kind: JobKind; contract: Contract; bug?: Bug };
 const effortOf = ({ kind, contract, bug }: Task) =>
   Math.pow(ECONOMY.workGrowth, contract.tier - 1) *
   (kind === 'repair' ? bugValue(bug!.type, bug!.difficulty)
-  : kind === 'test' ? ECONOMY.testEffort * (1 + contract.bugs.length * 0.04)
+  : kind === 'test' ? ECONOMY.testEffort * (1 + contract.bugs.length * ECONOMY.testPerBug)
   : ECONOMY.searchEffort);
 
-export function planJob(agent: Agent, power: AgentPower, task: Task) {
+function planJob(agent: Agent, power: AgentPower, task: Task) {
   const effort = effortOf(task);
   const boost = task.bug && fit(agent.type, task.bug.type) === 2 ? ECONOMY.specialtySpeed : 1;
   return {
@@ -71,16 +68,6 @@ export function planJob(agent: Agent, power: AgentPower, task: Task) {
 }
 
 export const openReviews = (w: World) => w.jobs.filter((j) => j.status === 'review');
-const tokenCap = (w: World) => EFFECTS.tokenCap[w.equipment.server]!;
-
-export function cancelJob(world: World, job: Job, at: number): void {
-  if (job.status === 'active') {
-    // Work already done used its tokens; the rest comes back.
-    const left = Math.max(0, Math.min(1, (job.endsAt - at) / Math.max(1, job.endsAt - job.startedAt)));
-    world.player.tokens = Math.min(tokenCap(world), world.player.tokens + job.tokens * left);
-  }
-  endJob(world, job, 'cancelled', at);
-}
 
 /** What is waiting on one contract. Listed once per step, because a big team on a long night asks thousands of times. */
 interface Work {
@@ -94,14 +81,16 @@ const openWork = (world: World, busy: Set<string>, at: number, away: boolean): W
     .filter((c) => c.status === 'active' && c.kind !== 'tutorial')
     .map((contract) => {
       const open = openBugs(contract);
-      return { contract, left: open.length, free: open.filter((b) => !busy.has(b.id) && (away || b.claimedAt === null || at - b.claimedAt >= ECONOMY.claimMs)) };
+      return { contract, left: open.length, free: open.filter((b) => !busy.has(b.id) && (away || !isHeld(b, at))) };
     });
 
+/** Testing agents run the tests. An orchestrator without one does it, slowly, or nothing would ever be delivered. */
+export const runsTests = (world: Pick<World, 'agents'>, agent: Agent) => agent.type === 'tester' || (agent.type === 'orchestrator' && !hasTester(world));
+
 function nextTask(world: World, agent: Agent, power: AgentPower, work: Work[], busy: Set<string>): Task | null {
-  if (agent.type === 'orchestrator') return null;
   const mine = agent.contractId ? work.filter((w) => w.contract.id === agent.contractId) : work;
 
-  if (agent.type === 'tester') {
+  if (runsTests(world, agent)) {
     const ready = mine.find((w) => !w.contract.green && w.left === 0 && !busy.has(w.contract.id));
     if (ready) return { kind: 'test', contract: ready.contract };
   }
@@ -112,8 +101,8 @@ function nextTask(world: World, agent: Agent, power: AgentPower, work: Work[], b
   mine.forEach(({ contract, left, free }, order) => {
     for (const bug of free) {
       if (busy.has(bug.id) || !canAttempt(agent, power, bug)) continue;
-      // Left to themselves, agents grab the first thing they can do. An orchestrator saves work for
-      // whoever does it best and pushes the contract that is closest to finished.
+      // Left to themselves, agents take their own specialty first and otherwise whatever comes next. An orchestrator
+      // saves work for whoever does it best and pushes the contract that is closest to finished.
       const suits = fit(agent.type, bug.type);
       let score = suits * 10 - order * 4 - bug.index * 0.05;
       if (smart) {
@@ -142,21 +131,32 @@ export function startJob(world: World, ctx: Ctx, agent: Agent, power: AgentPower
   const rng = roll(world, 'job');
   const job: Job = {
     id: ctx.uuid(), agentId: agent.id, contractId: task.contract.id, bugId: task.bug?.id ?? null, kind: task.kind, status: 'active',
-    startedAt: at, endsAt: at + plan.ms * float(rng, 0.85, 1.15), tokens: need, seed: int(rng, 1, 2 ** 31 - 1), flawed: false, resolvedAt: null,
+    startedAt: at, endsAt: at + plan.ms * float(rng, ...ECONOMY.jobJitter), tokens: need, seed: int(rng, 1, 2 ** 31 - 1), flawed: false, resolvedAt: null,
   };
   world.jobs.push(job);
   return job;
 }
 
-function gainAgentXp(agent: Agent, effort: number, emit: Emit): void {
+const gainAgentXp = (agent: Agent, effort: number, emit: Emit) => train(agent, effort * (QUIRKS[agent.quirk].learning ?? 1), emit);
+function train(agent: Agent, xp: number, emit: Emit): void {
   if (agent.level >= AGENT_MAX_LEVEL) return;
-  agent.xp += effort * (agent.quirk === 'bookworm' ? 1.3 : 1);
+  agent.xp += xp;
   while (agent.level < AGENT_MAX_LEVEL && agent.xp >= agentXpToNext(agent.level)) {
     agent.xp -= agentXpToNext(agent.level);
     agent.level++;
     emit({ type: 'agent_level', agentId: agent.id, level: agent.level });
   }
 }
+
+/** Everything an agent has learned so far, in XP. */
+function training(agent: Agent): number {
+  let xp = agent.xp;
+  for (let level = 1; level < agent.level; level++) xp += agentXpToNext(level);
+  return xp;
+}
+
+const mayRegress = (agent: Agent, contract: Contract, bug: Bug) =>
+  !bug.regression && agent.quirk !== 'lucky' && contract.bugs.filter((b) => b.regression).length < ECONOMY.maxRegressionsPerContract;
 
 /** An agent's patch went in but broke something else: a small new bug in the same file. */
 function addRegression(world: World, ctx: Ctx, contract: Contract, from: Bug, seed: number): Bug {
@@ -192,20 +192,18 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   };
   if (rng() < successChance(agent, agentPower(world, agent), bug)) return fixed();
 
-  const mayRegress =
-    !bug.regression && agent.quirk !== 'lucky' && contract.bugs.filter((b) => b.regression).length < ECONOMY.maxRegressionsPerContract;
   let kind = weighted(rng, Object.entries(ECONOMY.trouble) as [keyof typeof ECONOMY.trouble, number][]);
-  if (kind === 'regression' && !mayRegress) kind = 'fail';
+  if (kind === 'regression' && !mayRegress(agent, contract, bug)) kind = 'fail';
   if (kind === 'review' && openReviews(world).length >= ECONOMY.maxOpenReviews) kind = 'slow';
   if (kind === 'review') {
     const flawed = chance(rng, ECONOMY.flawedShare);
-    if (agent.type !== 'senior' && (hasSenior(world) || hasOrchestrator(world))) {
-      // A senior colleague looks at it: good patches go in, bad ones go back for another try.
+    if (hasOrchestrator(world) || (agent.type !== 'senior' && hasSenior(world))) {
+      // The orchestrator or a senior colleague looks at it: good patches go in, bad ones go back for another try.
       if (!flawed) return fixed();
       kind = 'slow';
     } else if (world.player.autoApprove && world.player.level >= FEATURES.autoApprove) {
       if (!flawed) return fixed();
-      kind = mayRegress ? 'regression' : 'fail';
+      kind = mayRegress(agent, contract, bug) ? 'regression' : 'fail';
     } else {
       job.flawed = flawed;
       job.status = 'review';
@@ -216,10 +214,12 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   if (kind === 'slow') {
     // Same job, more time and a few more tokens. The next roll is easier.
     const length = job.endsAt - job.startedAt;
-    job.startedAt = at - length * 0.5;
-    job.endsAt = at + length * 0.5;
+    job.startedAt = at - length * (1 - ECONOMY.slowTime);
+    job.endsAt = at + length * ECONOMY.slowTime;
     job.seed = hashSeed(job.seed, bug.attempts);
-    world.player.tokens = Math.max(0, world.player.tokens - Math.round(job.tokens * 0.3));
+    const more = Math.min(world.player.tokens, Math.round(job.tokens * ECONOMY.slowTokens));
+    world.player.tokens -= more;
+    count(world, 'tokensSpent', more);
     emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'slow' });
   } else if (kind === 'regression') {
     fixed();
@@ -228,12 +228,12 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   } else {
     endJob(world, job, 'failed', at);
     agent.failed++;
-    gainAgentXp(agent, effort * 0.3, emit);
+    gainAgentXp(agent, effort * ECONOMY.learn.failed, emit);
     emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'fail' });
   }
 }
 
-/** Player's verdict on a patch. Rejecting is always safe; approving a flawed patch causes a regression. */
+/** Player's verdict on a patch. Rejecting is always safe; approving a flawed patch causes a regression, where one is allowed. */
 export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, emit: Emit): void {
   const contract = world.contracts.find((c) => c.id === job.contractId);
   const bug = contract?.bugs.find((b) => b.id === job.bugId);
@@ -246,14 +246,15 @@ export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, 
     agent.fixed++;
     gainAgentXp(agent, effort, emit);
     fixBug(world, ctx, contract, bug, agent.id, ctx.now, emit);
-    if (job.flawed) {
+    if (job.flawed && mayRegress(agent, contract, bug)) {
       const created = addRegression(world, ctx, contract, bug, job.seed);
       emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'regression', newBugId: created.id });
     }
   } else {
     bug.attempts++;
-    // Being caught is how agents learn: a bad patch sent back teaches more than a good one.
-    gainAgentXp(agent, effort * (job.flawed ? 0.8 : 0.2), emit);
+    // Only a bad patch is the agent's failure. A good one that was sent back is not.
+    if (job.flawed) agent.failed++;
+    gainAgentXp(agent, effort * (job.flawed ? ECONOMY.learn.caught : ECONOMY.learn.rejected), emit);
   }
 }
 
@@ -284,7 +285,7 @@ function automate(world: World, ctx: Ctx, at: number, emit: Emit): void {
     for (const contract of activeContracts(world)) {
       if (!contract.green || contract.kind === 'tutorial') continue;
       deliver(world, { ...ctx, now: at }, contract, by.id, at, emit);
-      if (orchestrator) gainAgentXp(orchestrator, contract.effort * 0.3, emit);
+      if (orchestrator) gainAgentXp(orchestrator, contract.effort * ECONOMY.orchestratorLearns, emit);
     }
   }
   if (world.player.autoAccept && (orchestrator || world.equipment.pipeline > 1)) {
@@ -352,15 +353,15 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
   const worked = Math.min(gap, EFFECTS.offlineHours[world.equipment.night_ops]! * 3_600_000);
   const rate = EFFECTS.offlineRate[world.equipment.night_ops]!;
   const until = from + worked * rate;
-  const spentBefore = player.stats.tokensSpent;
+  const before = { ...player.stats, reputation: player.reputation };
   const report: AwayReport = { awayMs: gap, workedMs: worked, rate, fixed: 0, contracts: 0, money: 0, xp: 0, tokens: 0, levels: 0, troubles: 0, agents: [] };
-  const rows = new Map(world.agents.map((a) => [a.id, { id: a.id, fixed: 0, trouble: 0 }]));
+  const crew = new Map(world.agents.map((agent) => [agent.id, { agent, row: { id: agent.id, fixed: 0, trouble: 0 }, training: training(agent), failed: agent.failed }]));
   const tally = (event: GameEvent) => {
     if (event.type === 'level_up') report.levels++;
     if (event.type === 'repaired') {
       report.fixed++;
-      const row = rows.get(event.by);
-      if (row) row.fixed++;
+      const member = crew.get(event.by);
+      if (member) member.row.fixed++;
     }
     if (event.type === 'delivered') report.contracts++;
     if (event.type === 'repaired' || event.type === 'delivered') {
@@ -369,39 +370,40 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
     }
     if (event.type === 'agent_trouble') {
       report.troubles++;
-      const row = rows.get(event.agentId);
-      if (row) row.trouble++;
+      const member = crew.get(event.agentId);
+      if (member) member.row.trouble++;
     }
   };
   const reached = advance(world, ctx, from, until, true, tally);
-  report.tokens = player.stats.tokensSpent - spentBefore;
+  report.tokens = player.stats.tokensSpent - before.tokensSpent;
   if (reached < until) {
-    // A huge team on a long night: pay the rest at the average rate instead of simulating every job.
+    // A huge team on a long night: the rest goes at the average rate instead of simulating every job.
+    // Whatever a job or a delivery changes has to be listed here.
     const more = (until - reached) / (reached - from);
     const scale = (n: number) => Math.round(n * more);
     report.money += earn(world, report.money * more);
     report.xp += addXp(world, ctx, report.xp * more, tally);
-    const fixes = scale(report.fixed);
-    const contracts = scale(report.contracts);
-    count(world, 'agentFixes', fixes);
-    count(world, 'contracts', contracts);
-    report.fixed += fixes;
-    report.contracts += contracts;
-    report.tokens += scale(report.tokens);
-    for (const row of rows.values()) {
-      const agent = world.agents.find((a) => a.id === row.id)!;
+    player.reputation += scale(player.reputation - before.reputation);
+    for (const stat of ['agentFixes', 'contracts', 'parBeaten', 'regressions', 'tokensSpent'] as const) count(world, stat, scale(player.stats[stat] - before[stat]));
+    for (const key of ['fixed', 'contracts', 'troubles', 'tokens'] as const) report[key] += scale(report[key]);
+    for (const { agent, row, ...was } of crew.values()) {
+      train(agent, (training(agent) - was.training) * more, tally);
+      agent.failed += scale(agent.failed - was.failed);
       agent.fixed += scale(row.fixed);
       row.fixed += scale(row.fixed);
+      row.trouble += scale(row.trouble);
     }
     for (const job of world.jobs) (job.startedAt += until - reached), (job.endsAt += until - reached);
+    for (const contract of activeContracts(world)) if (contract.acceptedAt! > from) contract.acceptedAt! += until - reached;
   }
   count(world, 'awayFixes', report.fixed);
   // The company's clock ran for `until - from`; line running jobs up with the real clock again.
   const shift = ctx.now - until;
   for (const job of world.jobs) (job.startedAt += shift), (job.endsAt += shift);
+  for (const contract of activeContracts(world)) if (contract.acceptedAt! > from) contract.acceptedAt! += shift;
   player.tokens = Math.min(tokenCap(world), player.tokens + (shift / 60_000) * EFFECTS.tokensPerMinute[world.equipment.server]!);
   player.combo = 0;
-  report.agents = [...rows.values()].filter((a) => a.fixed || a.trouble);
+  report.agents = [...crew.values()].map((m) => m.row).filter((a) => a.fixed || a.trouble);
   if (world.agents.length) emit({ type: 'away', report });
 }
 
@@ -415,6 +417,6 @@ export function settle(world: World, ctx: Ctx, emit: Emit): void {
   else if (gap > 0) advance(world, ctx, world.player.settledAt, ctx.now, false, emit);
   world.player.settledAt = Math.max(world.player.settledAt, ctx.now);
   fillBoard(world, ctx);
-  refreshChallenges(world, ctx);
+  refreshChallenges(world, ctx, emit);
   checkAchievements(world, ctx, emit);
 }

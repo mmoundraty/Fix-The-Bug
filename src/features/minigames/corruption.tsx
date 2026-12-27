@@ -3,24 +3,22 @@ import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { CodeLines } from '@/features/debugging/code-lines';
 import { SONAR_EVENT, headsFor, useTool, type Head } from '@/features/debugging/tools';
 import { EFFECTS } from '@/game/config/equipment';
+import { COSMETICS, type Cosmetic } from '@/game/config/office';
 import { CELLS_PER_CHAR, CELLS_PER_LINE, CLEAN_AT, type CorruptionSolution, type CorruptionSpec } from '@/game/puzzles/corruption';
 import { audio, ladder } from '@/lib/audio';
+import { creep } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 import { useGame } from '@/stores/game';
 import { CorruptionSurface, toCells } from './corruption-surface';
 import css from './corruption.module.css';
 import type { MinigameProps } from './types';
 
-const TRAILS: Record<string, readonly string[]> = {
-  trail_foam: ['#ffffff', '#bfe9ff', '#8fd0ff'],
-  trail_embers: ['#ffe0a3', '#ffb35c', '#ff7a3d'],
-  trail_petals: ['#fff0f5', '#ffc2d9', '#ff9fc0'],
-  trail_static: ['#52dc8f', '#9d92ff', '#ffd35e', '#58b0ff'],
-  trail_gold: ['#fff6d6', '#ffd35e', '#d99a2b'],
-};
 const PULSE_MS = 480;
 const BLAST = { radius: 92, power: 1.6 };
+/** How fast a held arrow key moves the tool, in px per second. Enough to count as scrubbing at full effort. */
+const KEY_SPEED = 650;
+const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export const GameTitle = () => <strong className={css.title}>FIX THE BUG</strong>;
 
@@ -58,6 +56,11 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
     const at = { x: 0, y: 0 };
     const from = { x: 0, y: 0 };
     let speed = 0;
+    /** The pointer in the window, and where it came down. The code can scroll away underneath it. */
+    const hand = { x: 0, y: 0, id: -1 };
+    let pressed = 0;
+    /** Arrow keys that are down, and where each one pushes the tool. */
+    const keys = new Map<string, readonly [number, number]>();
 
     const measure = () => {
       rect = el.getBoundingClientRect();
@@ -69,7 +72,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
 
     const puff = (cells: readonly number[], limit: number) => {
       if (!cells.length) return;
-      const trail = TRAILS[useGame.getState().snap.settings.trail] ?? TRAILS.trail_foam!;
+      const { colors: trail = COSMETICS.trail_foam.colors }: Cosmetic = COSMETICS[useGame.getState().snap.settings.trail];
       const stride = Math.max(1, Math.ceil(cells.length / limit));
       for (let k = 0; k < cells.length; k += stride) {
         const i = cells[k]!;
@@ -84,11 +87,6 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
     const placeTool = () => {
       const t = tool.current!;
       t.style.transform = `translate(${at.x}px,${at.y}px) rotate(${angle}rad)`;
-    };
-    const flashLine = (line: number) => {
-      const target = el.querySelector(`[data-line="${line}"]`);
-      target?.animate([{ filter: 'brightness(2.4)' }, { filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
-      audio.sfx('test_pass', { pitch: ladder(linesDone++), gain: 0.4 });
     };
     const report = () => {
       const now = surface.cleared;
@@ -107,9 +105,26 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       }
     };
 
+    const follow = () => {
+      rect = el.getBoundingClientRect();
+      at.x = hand.x - rect.left;
+      at.y = hand.y - rect.top;
+    };
+    const steer = (dt: number) => {
+      for (const [dx, dy] of keys.values()) {
+        at.x = Math.max(0, Math.min(rect.width, at.x + dx * KEY_SPEED * dt));
+        at.y = Math.max(0, Math.min(rect.height, at.y + dy * KEY_SPEED * dt));
+      }
+    };
+
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      if (keys.size) steer(dt);
+      else if (down) {
+        creep(el, hand.y, pressed, dt * 1000);
+        follow();
+      }
       const { head, brush, compact } = settings.current;
       // Fingers hide what they touch, so small screens get a slightly bigger head.
       const grow = compact ? 1.3 : 1;
@@ -130,7 +145,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
             pulseAt = now + PULSE_MS;
             puff(surface.blast(at.x / cell, at.y / cell, toCells(BLAST.radius) * grow, (BLAST.power * brush.power) / 10), 46);
             audio.sfx('sort', { pitch: -5 });
-            tool.current!.firstElementChild!.animate([{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], { duration: PULSE_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
+            if (!prefersReducedMotion()) tool.current!.firstElementChild!.animate([{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], { duration: PULSE_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
           }
         } else {
           // Scrubbing beats holding still, but holding still works too.
@@ -150,7 +165,7 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
         }
         from.x = at.x;
         from.y = at.y;
-        for (const line of surface.finishedLines(at.x / cell)) flashLine(line);
+        for (let n = surface.finishLines(at.x / cell); n > 0; n--) audio.sfx('test_pass', { pitch: ladder(linesDone++), gain: 0.4 });
         report();
         placeTool();
       }
@@ -161,7 +176,8 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
         surface.sonar = Math.max(0, surface.sonar - dt / 1.1);
         surface.draw();
       }
-      frame = down || busy || surface.sonar > 0 ? requestAnimationFrame(tick) : 0;
+      // What just came off may have been the last of it, and then the rest starts falling now.
+      frame = down || busy || popped.length || surface.sonar > 0 ? requestAnimationFrame(tick) : 0;
     };
     const run = () => {
       if (frame) return;
@@ -169,30 +185,47 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       frame = requestAnimationFrame(tick);
     };
 
-    const track = (e: PointerEvent) => {
-      at.x = e.clientX - rect.left;
-      at.y = e.clientY - rect.top;
-    };
-    const onDown = (e: PointerEvent) => {
-      if (e.button > 0 || solved) return;
-      e.preventDefault();
-      rect = el.getBoundingClientRect();
-      track(e);
+    const press = () => {
       from.x = at.x;
       from.y = at.y;
-      el.setPointerCapture(e.pointerId);
       down = true;
       pulseAt = 0;
       stuckSince = performance.now();
       el.dataset.scrubbing = 'true';
       run();
     };
-    const onMove = (e: PointerEvent) => {
-      if (!down) rect = el.getBoundingClientRect();
-      track(e);
-      if (!down) placeTool();
+    const onDown = (e: PointerEvent) => {
+      if (e.button > 0 || solved || down) return;
+      e.preventDefault();
+      Object.assign(hand, { x: e.clientX, y: e.clientY, id: e.pointerId });
+      pressed = e.clientY;
+      follow();
+      el.setPointerCapture(e.pointerId);
+      press();
     };
-    const onUp = () => {
+    const onMove = (e: PointerEvent) => {
+      if (down && (keys.size || e.pointerId !== hand.id)) return;
+      Object.assign(hand, { x: e.clientX, y: e.clientY, id: e.pointerId });
+      if (down) return;
+      follow();
+      placeTool();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const way = ARROWS[e.key];
+      if (!way || solved || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      keys.set(e.key, way);
+      if (!down) press();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (keys.delete(e.key) && !keys.size) stop();
+    };
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerId === hand.id) stop();
+    };
+    const stop = () => {
+      keys.clear();
       down = false;
       speed = 0;
       scrubSound.set(0);
@@ -203,9 +236,9 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       surface.sonar = 1;
       run();
     };
-    // Life signs, and a free hint for anyone hunting the last crumbs. Slow on purpose; nothing runs while hidden.
+    // Life signs, and a free hint for anyone hunting the last crumbs. Slow on purpose; nothing runs while nobody can see it.
     const idle = setInterval(() => {
-      if (document.hidden || solved) return;
+      if (solved || unseen(el)) return;
       if (!prefersReducedMotion()) surface.glimmer(Math.ceil(surface.hp.length / 260));
       if (shown > 0.55 && performance.now() - stuckSince > 9000) {
         stuckSince = performance.now();
@@ -217,6 +250,11 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
+    // All there is when the button was let go out of the page's sight, such as in another window.
+    el.addEventListener('lostpointercapture', onUp);
+    el.addEventListener('keydown', onKeyDown);
+    el.addEventListener('keyup', onKeyUp);
+    el.addEventListener('blur', stop);
     window.addEventListener(SONAR_EVENT, onSonar);
     return () => {
       cancelAnimationFrame(frame);
@@ -229,6 +267,10 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('lostpointercapture', onUp);
+      el.removeEventListener('keydown', onKeyDown);
+      el.removeEventListener('keyup', onKeyUp);
+      el.removeEventListener('blur', stop);
     };
   }, [spec]);
 
@@ -241,6 +283,9 @@ export function CorruptionGame({ spec, equipment, onProgress, onSolve, compact, 
         className={css.surface}
         data-head={head}
         data-target="corruption"
+        role="application"
+        tabIndex={0}
+        aria-label="Corrupted code. Hold the arrow keys to scrub it clean"
         style={{ width: `calc(${(spec.cols / CELLS_PER_CHAR).toFixed(3)} * 0.6em)`, height: `calc(${spec.rows / CELLS_PER_LINE} * 1.6em)` }}
       >
         <canvas ref={canvas} className={css.canvas} />

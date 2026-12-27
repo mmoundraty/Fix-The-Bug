@@ -2,20 +2,20 @@
 // changes nothing that will be saved. Repeating a command that already succeeded is harmless: every
 // purchase names the tier or id it expects, and every reward is tied to a one-way state change.
 import { AGENTS, AGENT_REFUND, AGENT_STATS, REHIRE_GROWTH, STAT_UPGRADES, QUIRK_KEYS, type AgentStat, type AgentType } from '../config/agents';
-import { BUGS, BUG_TYPES, type BugType, bugValue } from '../config/bugs';
+import { BUGS, BUG_TYPES, type BugType, MAX_DIFFICULTY, bugValue } from '../config/bugs';
 import { CONTRACTS, CONTRACT_KEYS, fractionalTier } from '../config/contracts';
-import { ECONOMY, payRate, xpRate } from '../config/economy';
+import { ECONOMY, crittersOn, payRate, xpRate } from '../config/economy';
 import { EFFECTS, EQUIPMENT } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { COSMETICS, OFFICE_TIERS } from '../config/office';
 import { puzzleFor } from '../puzzles';
-import { int, pick } from '../rng';
+import { createRng, hashSeed, int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
-import { agentPower, canAttempt, cancelJob, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
+import { agentPower, canAttempt, dispatch, openReviews, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
-import { type Emit, addXp, challengeReward, checkAchievements, count, deliver, earn, fixBug } from './rewards';
+import { type Emit, addCosmetic, addXp, checkAchievements, comboWindow, count, deliver, earn, fixBug, payChallenge, xpGain } from './rewards';
 import type { Command } from './schema';
-import { activeContracts, contractSlots, endContract, fillBoard, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, cancelJob, deskSpace, endContract, fillBoard, hotfixEnds, isHeld, offers, openBugs, roll, startContract } from './world';
 
 type Run<T extends Command['type']> = (world: World, ctx: Ctx, command: Extract<Command, { type: T }>, emit: Emit) => void;
 
@@ -51,7 +51,10 @@ export function refundFor(world: Pick<World, 'agents'>, agent: Agent): number {
 function checkAnswer(world: World, ctx: Ctx, source: { contract: Pick<Contract, 'key' | 'kind'>; type: BugType; seed: number; difficulty: number }, startedAt: number, solution: unknown): void {
   const puzzle = puzzleFor(source.type);
   const spec = specFor(source.contract, source);
-  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - startedAt);
+  // Two hands do one thing at a time: having several open at once saves nothing.
+  // A time still to come was written before the clock was set back. It says nothing.
+  const since = Math.max(...[startedAt, world.player.lastFixAt ?? 0].map((at) => (at > ctx.now ? 0 : at)));
+  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - since);
   if (wait > 0) refuse('too_fast', 'That was faster than humanly possible.', Math.ceil(wait));
   const parsed = puzzle.solution.safeParse(solution);
   if (!parsed.success || !puzzle.validate(spec, parsed.data)) refuse('invalid', 'That repair does not hold.');
@@ -60,47 +63,48 @@ function checkAnswer(world: World, ctx: Ctx, source: { contract: Pick<Contract, 
 /** Working by hand helps everyone: jobs jump ahead and some tokens come back. */
 function handBonus(world: World, ctx: Ctx, type: BugType): void {
   const { player } = world;
-  const window = EFFECTS.comboWindowMs[world.equipment.coffee]! + BUGS[type].parSeconds * 1500;
-  player.combo = player.lastFixAt !== null && ctx.now - player.lastFixAt <= window ? player.combo + 1 : 1;
+  player.combo = player.lastFixAt !== null && ctx.now - player.lastFixAt <= comboWindow(world, type) ? player.combo + 1 : 1;
   player.lastFixAt = ctx.now;
   player.stats.bestCombo = Math.max(player.stats.bestCombo, player.combo);
   const cap = EFFECTS.tokenCap[world.equipment.server]!;
   player.tokens = Math.min(cap, player.tokens + cap * ECONOMY.tokenPerHandFix);
   for (const job of world.jobs) {
     if (job.status !== 'active') continue;
-    const push = Math.min(ECONOMY.pushMs, Math.max(0, job.endsAt - ctx.now - 400));
+    const push = Math.min(ECONOMY.pushMs, Math.max(0, job.endsAt - ctx.now - ECONOMY.pushLeavesMs));
     job.startedAt -= push;
     job.endsAt -= push;
   }
 }
 
+/** Luck that depends on the moment. Not `roll`: its counter also says which agent is next in line for compute. */
+const callLuck = (world: World, ctx: Ctx, tag: string) => createRng(hashSeed(world.player.seed, tag, ctx.now));
+
 function scheduleHotfix(world: World, ctx: Ctx, soon = false): void {
   const [min, max] = ECONOMY.hotfixEveryMs;
-  world.player.nextHotfixAt = ctx.now + (soon ? 60_000 : int(roll(world, 'hotfix-wait'), min, max));
+  world.player.nextHotfixAt = ctx.now + (soon ? ECONOMY.hotfixFirstMs : int(callLuck(world, ctx, 'hotfix-wait'), min, max));
 }
 
 /** Hotfix requests come and go only while somebody is playing. */
 function refreshHotfix(world: World, ctx: Ctx, wasAway: boolean, emit: Emit): void {
   const { player } = world;
   if (player.level < FEATURES.hotfix) return;
-  const current = player.hotfix;
-  if (current && ctx.now > (current.takenAt === null ? current.expiresAt : current.takenAt + ECONOMY.claimMs)) {
+  if (player.hotfix && ctx.now > hotfixEnds(player.hotfix)) {
     player.hotfix = null;
     scheduleHotfix(world, ctx);
   }
   if (player.hotfix) return;
   if (player.nextHotfixAt === null || wasAway) return scheduleHotfix(world, ctx, true);
   if (ctx.now < player.nextHotfixAt) return;
-  const rng = roll(world, 'hotfix');
+  const rng = callLuck(world, ctx, 'hotfix');
   const types = BUG_TYPES.filter((t) => BUGS[t].unlockLevel <= player.level);
   const type = pick(rng, types);
-  const difficulty = Math.min(5, 1 + Math.floor(player.level / 22));
+  const difficulty = Math.min(MAX_DIFFICULTY, 1 + Math.floor(player.level / ECONOMY.hotfixLevelsPerDifficulty));
   const effort = bugValue(type, difficulty) * ECONOMY.hotfixPay;
   const tier = fractionalTier(player.level);
   player.hotfix = {
     id: ctx.uuid(), type, difficulty, seed: int(rng, 1, 2 ** 31 - 1),
     key: pick(rng, CONTRACT_KEYS.filter((k) => CONTRACTS[k].level <= player.level)),
-    pay: Math.round(effort * payRate(tier)), xp: Math.round((effort / 2) * xpRate(tier)),
+    pay: Math.round(effort * payRate(tier)), xp: Math.round(effort * ECONOMY.hotfixXpShare * xpRate(tier)),
     expiresAt: ctx.now + ECONOMY.hotfixWindowMs, takenAt: null,
   };
   emit({ type: 'hotfix', id: player.hotfix.id });
@@ -131,9 +135,11 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (bug.status === 'fixed') return;
     if (bug.claimedAt === null) return refuse('stale', 'Open the bug before repairing it.');
     checkAnswer(world, ctx, { contract, ...bug }, bug.claimedAt, solution);
-    const took = ctx.now - bug.claimedAt;
+    // The database keeps it in 32 bits, and a puzzle can lie open for longer than those 24 days.
+    const took = Math.min(ctx.now - bug.claimedAt, 2 ** 31 - 1);
     const mastery = world.mastery[bug.type];
-    mastery.bestMs = mastery.bestMs === null ? took : Math.min(mastery.bestMs, took);
+    // Below zero when the clock was set back meanwhile. Nobody knows how long that one took.
+    if (took >= 0) mastery.bestMs = mastery.bestMs === null ? took : Math.min(mastery.bestMs, took);
     for (const job of world.jobs.filter((j) => j.bugId === bugId)) cancelJob(world, job, ctx.now);
     handBonus(world, ctx, bug.type);
     fixBug(world, ctx, contract, bug, 'player', ctx.now, emit);
@@ -142,7 +148,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (every && ++world.player.multiFixCharge >= every) {
       const spare = activeContracts(world)
         .flatMap((c) => openBugs(c).map((b) => ({ c, b })))
-        .filter(({ c, b }) => c.kind !== 'tutorial' && b.claimedAt === null)
+        .filter(({ c, b }) => c.kind !== 'tutorial' && !isHeld(b, ctx.now))
         .sort((x, y) => Number(y.b.type === bug.type) - Number(x.b.type === bug.type) || x.b.difficulty - y.b.difficulty)[0];
       if (spare) {
         world.player.multiFixCharge = 0;
@@ -177,7 +183,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     const contract = world.contracts.find((c) => c.id === contractId);
     if (!contract) return refuse('stale', 'That offer is gone.');
     if (contract.status === 'active') return;
-    if (activeContracts(world).length >= contractSlots(world)) return refuse('not_allowed', 'Your desk is full. Deliver something first.');
+    if (activeContracts(world).length >= deskSpace(world, contract.kind)) return refuse('not_allowed', 'Your desk is full. Deliver something first.');
     startContract(contract, ctx, EFFECTS.hiddenBugMult[world.equipment.test_suite]!);
     emit({ type: 'accepted', contractId, by: 'player' });
     fillBoard(world, ctx);
@@ -201,14 +207,14 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
   squash(world, ctx, { contractId }, emit) {
     const contract = activeContract(world, contractId);
-    const infested = contract.modifier === 'infested';
-    const wait = (contract.critterAt ?? contract.acceptedAt!) + ECONOMY.critterCooldownMs * (infested ? 0.25 : 0.8) - ctx.now;
+    const { earliestMs, max, pay } = crittersOn(contract);
+    const wait = (contract.critterAt ?? contract.acceptedAt!) + earliestMs - ctx.now;
     if (wait > 0) return refuse('too_fast', 'It was already gone.', wait);
-    if (contract.critters >= ECONOMY.critterMaxPerContract * (infested ? 4 : 1)) return refuse('not_allowed', 'That was the last of them.');
+    if (contract.critters >= max) return refuse('not_allowed', 'That was the last of them.');
     contract.critters++;
     contract.critterAt = ctx.now;
     count(world, 'critters');
-    emit({ type: 'money', amount: earn(world, contract.payRate * ECONOMY.critterPay * (infested ? 3 : 1)), reason: 'critter' });
+    emit({ type: 'money', amount: earn(world, contract.payRate * pay), reason: 'critter' });
   },
 
   take_hotfix(world, ctx, { id }) {
@@ -229,7 +235,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     count(world, 'handFixes');
     count(world, 'hotfixes');
     count(world, `bug:${hotfix.type}`);
-    emit({ type: 'repaired', bugId: id, contractId: 'hotfix', by: 'player', bug: hotfix.type, money: earn(world, hotfix.pay), xp: hotfix.xp, combo: world.player.combo });
+    emit({ type: 'repaired', bugId: id, contractId: 'hotfix', by: 'player', bug: hotfix.type, money: earn(world, hotfix.pay), xp: xpGain(world, hotfix.xp), combo: world.player.combo });
     addXp(world, ctx, hotfix.xp, emit);
   },
 
@@ -258,8 +264,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (item.cost === null) return refuse('locked', item.text);
     needLevel(world, item.level);
     spend(world, item.cost);
-    world.cosmetics.push(key);
-    if (item.kind === 'decor') world.settings.decor.push(key);
+    addCosmetic(world, key);
   },
 
   hire(world, ctx, { agentType, agentId }) {
@@ -314,7 +319,11 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
   cancel_job(world, ctx, { jobId }) {
     const job = world.jobs.find((j) => j.id === jobId);
-    if (job) cancelJob(world, job, ctx.now);
+    if (!job) return;
+    cancelJob(world, job, ctx.now);
+    // Left alone for a while, or the same agent would start on it again within this very command.
+    const bug = world.contracts.flatMap((c) => c.bugs).find((b) => b.id === job.bugId);
+    if (bug) bug.claimedAt = ctx.now;
   },
 
   pause_agent(world, ctx, { agentId, paused }) {
@@ -341,14 +350,15 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     const challenge = world.challenges.find((c) => c.key === key);
     if (!challenge || challenge.claimedAt !== null) return;
     if (challenge.progress < challenge.goal) return refuse('not_allowed', 'Not finished yet.');
-    challenge.claimedAt = ctx.now;
-    world.player.reputation += 15;
-    world.player.tokens = EFFECTS.tokenCap[world.equipment.server]!;
-    emit({ type: 'money', amount: earn(world, challengeReward(world.player.level)), reason: 'challenge' });
+    emit({ type: 'money', amount: payChallenge(world, ctx, challenge), reason: 'challenge' });
   },
 
-  automation(world, _ctx, { autoApprove, autoDeliver, autoAccept }) {
-    if (autoApprove) needLevel(world, FEATURES.autoApprove);
+  automation(world, ctx, { autoApprove, autoDeliver, autoAccept }, emit) {
+    if (autoApprove) {
+      needLevel(world, FEATURES.autoApprove);
+      // Also those that are waiting already: nobody will come back to them.
+      for (const job of openReviews(world)) reviewPatch(world, ctx, job, true, emit);
+    }
     world.player.autoApprove = autoApprove ?? world.player.autoApprove;
     world.player.autoDeliver = autoDeliver ?? world.player.autoDeliver;
     world.player.autoAccept = autoAccept ?? world.player.autoAccept;
@@ -377,10 +387,13 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
 /** Catches the world up, runs one command and lets the agents react. Throws GameError if refused. */
 export function execute(world: World, ctx: Ctx, command: Command): GameEvent[] {
+  // Sent by a page that is closing. Catching up here would hand the report about the time away to nobody.
+  if (command.type === 'session') return [];
   const events: GameEvent[] = [];
   const emit: Emit = (event) => events.push(event);
+  const wasAway = ctx.now - world.player.settledAt >= ECONOMY.offlineAfterMs;
   settle(world, ctx, emit);
-  refreshHotfix(world, ctx, events.some((e) => e.type === 'away'), emit);
+  refreshHotfix(world, ctx, wasAway, emit);
   (COMMANDS[command.type] as Run<Command['type']>)(world, ctx, command as never, emit);
   dispatch(world, ctx, emit);
   checkAchievements(world, ctx, emit);

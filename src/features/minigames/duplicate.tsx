@@ -9,7 +9,7 @@ import { type DuplicateSolution, type DuplicateSpec, copiesIn, difference } from
 import { audio } from '@/lib/audio';
 import { springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion } from '@/lib/motion';
 import css from './duplicate.module.css';
 import type { MinigameProps } from './types';
 
@@ -141,17 +141,18 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
       audio.sfx('reject');
       setKept((now) => [...now.filter((k) => k !== i), i]);
       setFlash((n) => n + 1);
-      el.animate([{ transform: `translateX(${way * -9}px)` }, { transform: `translateX(${way * 4}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+      nudge(el, [{ transform: `translateX(${way * -9}px)` }, { transform: `translateX(${way * 4}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
     }, () => {});
   };
 
   const grab = (e: React.PointerEvent<HTMLElement>, i: number) => {
-    if (solved || e.button > 0) return;
     const el = e.currentTarget;
+    // A second finger would lift a second twin, and nobody would ever put the first one down.
+    if (solved || e.button > 0 || 'held' in el.dataset) return;
     if (i === 0) {
       e.preventDefault();
       audio.sfx('reject', { gain: 0.6 });
-      el.animate([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 180 });
+      nudge(el, [{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 180 });
       return;
     }
     const r = el.getBoundingClientRect();
@@ -161,13 +162,15 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
     // Slabs lying against this one get dragged along a little.
     const rubbed = [els.current.slice(1, i).findLast((s) => s), els.current.slice(i + 1).find((s) => s)].filter((s) => !!s);
     const twin = lift(el);
+    el.dataset.held = '';
     const { dataset } = stage.current!;
     dataset.busy = '';
     audio.sfx('grab');
-    twin.animate([{ scale: 1 }, { scale: 1.03 }], { duration: 100, fill: 'forwards' });
+    twin.animate([{ scale: 1 }, { scale: 1.03 }], { duration: prefersReducedMotion() ? 1 : 100, fill: 'forwards' });
     // Between its neighbours it can only slide; the further out it is, the freer it moves.
     const pose = (dx: number, dy: number) => ({ x: dx, y: dy * Math.min(1, 0.2 + Math.abs(dx) / 220), tilt: clamp(dx * 0.03, 8) * roll });
     startDrag(e, {
+      still: true,
       onMove({ dx, dy }) {
         const { x, y, tilt } = pose(dx, dy);
         twin.style.transform = `translate(${x}px,${y}px) rotate(${tilt}deg)`;
@@ -182,7 +185,8 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
           delete twin.dataset.armed;
         }
       },
-      onEnd({ dx, dy, vx, vy }, cancelled) {
+      onEnd({ dx, dy, vx, vy, tap }, cancelled) {
+        delete el.dataset.held;
         delete dataset.busy;
         delete dataset.armed;
         delete twin.dataset.armed;
@@ -198,7 +202,7 @@ export function DuplicateGame({ spec, equipment, onProgress, onSolve }: Minigame
           if (twins.current.get(el) !== twin) return;
           putDown(el);
           // A plain tap shows which way it wants to go.
-          if (Math.hypot(dx, dy) < 5) el.animate([{ transform: 'none' }, { transform: 'translateX(22px) rotate(.8deg)' }, { transform: 'translateX(-22px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-in-out' });
+          if (tap) nudge(el, [{ transform: 'none' }, { transform: 'translateX(22px) rotate(.8deg)' }, { transform: 'translateX(-22px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-in-out' });
         });
       },
     });

@@ -1,7 +1,6 @@
 import type { NextConfig } from 'next';
 
 const dev = process.env.NODE_ENV !== 'production';
-const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 
 // 'unsafe-inline' scripts: Next's bootstrap is inline, and nonces would force every page
 // to render per request. The app never renders user-supplied HTML.
@@ -11,7 +10,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${supabase}${dev ? ' ws:' : ''}`,
+  `connect-src 'self'${dev ? ' ws:' : ''}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -34,6 +33,7 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      { source: '/api/(.*)', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
       { source: '/audio/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },

@@ -9,7 +9,8 @@ import { ROOT, usesLocalDb } from './env';
 const LOCK = path.join(ROOT, '.data', 'browser.lock');
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const answers = () => fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2500) }).then(() => true, () => false);
+/** Something else may live at this address, too. */
+const answers = () => fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2500) }).then(async (r) => (await r.json()).ok === true).catch(() => false);
 const alive = (pid: number) => {
   try {
     return process.kill(pid, 0);
@@ -17,6 +18,14 @@ const alive = (pid: number) => {
     return false;
   }
 };
+/** Process ids are used again. Before one from an old lock is waited for or stopped, this tells who has it now. */
+const commandLine = (pid: number) =>
+  String(
+    (process.platform === 'win32'
+      ? spawnSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter ProcessId=${pid}).CommandLine`])
+      : spawnSync('ps', ['-o', 'args=', '-p', String(pid)])
+    ).stdout,
+  );
 const stop = (pid: number) => (process.platform === 'win32' ? spawnSync('taskkill', ['/pid', String(pid), '/t', '/f']) : process.kill(pid));
 
 /** Waits for whoever is using a browser right now. A lock whose owner died is cleaned up, along with its server. */
@@ -32,12 +41,12 @@ async function takeTurn(): Promise<void> {
       } catch {
         continue; // being written or removed at this very moment
       }
-      if (held.owner && alive(held.owner)) {
+      if (held.owner && alive(held.owner) && (told || commandLine(held.owner).includes('tsx'))) {
         if (!told) console.log('waiting for another script to finish');
         told = true;
         continue;
       }
-      if (held.server && alive(held.server)) stop(held.server);
+      if (held.server && commandLine(held.server).includes('next')) stop(held.server);
       rmSync(LOCK, { force: true });
     }
   }

@@ -1,5 +1,6 @@
 // One full-screen particle canvas shared by the whole game. Particles are square and unsmoothed to
 // match the pixel theme. The loop runs only while something is alive.
+import { center } from './drag';
 import { prefersReducedMotion } from './motion';
 
 interface Particle {
@@ -36,9 +37,15 @@ export function resize(): void {
 }
 
 function tick(now: number) {
+  // The canvas can be taken away while something is still in the air.
+  if (!canvas || !ctx) {
+    live = [];
+    frame = 0;
+    return;
+  }
   const dt = Math.min(0.04, (now - last) / 1000);
   last = now;
-  ctx!.clearRect(0, 0, canvas!.width, canvas!.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   live = live.filter((p) => {
     p.age += dt;
     if (p.age >= p.life) {
@@ -67,9 +74,9 @@ function tick(now: number) {
     ctx!.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.ceil(s), Math.ceil(s));
     return true;
   });
-  ctx!.globalAlpha = 1;
+  ctx.globalAlpha = 1;
   frame = live.length ? requestAnimationFrame(tick) : 0;
-  if (!frame) ctx!.clearRect(0, 0, canvas!.width, canvas!.height);
+  if (!frame) ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 function add(p: Particle) {
   if (!ctx || live.length >= MAX) return;
@@ -93,6 +100,8 @@ export interface BurstOptions {
   gravity?: number;
 }
 const FIX_COLORS = ['#52dc8f', '#b9ffd6', '#e8ebf5'];
+/** Crumbs of something broken. */
+export const RUST = ['#ab4a38', '#742f34', '#e88148'];
 
 export const fx = {
   /** A puff of pixels at viewport coordinates. */
@@ -107,11 +116,15 @@ export const fx = {
       });
     }
   },
+  /** The same from the middle of an element. */
+  burstOn(el: Element, options?: BurstOptions) {
+    const { x, y } = center(el);
+    fx.burst(x, y, options);
+  },
   /** Coins (or tokens) that fly from a point to an element, usually a HUD counter. */
   collect(x: number, y: number, target: Element | null, { count = 8, color = '#ffd35e', onArrive }: { count?: number; color?: string; onArrive?: (index: number) => void } = {}) {
     if (!target || prefersReducedMotion()) return onArrive?.(0);
-    const box = target.getBoundingClientRect();
-    const goal = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const goal = center(target);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = 90 + Math.random() * 190;

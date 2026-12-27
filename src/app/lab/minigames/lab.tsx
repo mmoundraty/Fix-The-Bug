@@ -12,7 +12,7 @@ import { audio } from '@/lib/audio';
 import { attachFx } from '@/lib/fx';
 import { COMPACT, useMedia } from '@/lib/use-media';
 
-export function MinigameLab({ type, difficulty, seed, gear, product }: { type: BugType; difficulty: number; seed: number; gear: number; product: ContractKey }) {
+export function MinigameLab({ type, difficulty, seed, gear, product, room }: { type: BugType; difficulty: number; seed: number; gear: number; product: ContractKey; room?: number }) {
   const compact = useMedia(COMPACT);
   const [mounted, setMounted] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -44,7 +44,9 @@ export function MinigameLab({ type, difficulty, seed, gear, product }: { type: B
         <a href={link({ gear: gear ? 0 : 3 })} className="keycap keycap-sm keycap-ai">gear {gear}, assist {EFFECTS.assist[equipment.refactor_tool]}</a>
         <output className="hud p-2 text-sm" data-verdict>{Math.round(progress * 100)}% {verdict}</output>
       </nav>
-      <Bench type={type} spec={spec} equipment={equipment} compact={compact} solved={verdict !== ''} onProgress={setProgress} onSolve={solved} />
+      <div className="flex flex-col" style={{ height: room }}>
+        <Bench type={type} spec={spec} equipment={equipment} compact={compact} solved={verdict !== ''} onProgress={setProgress} onSolve={solved} />
+      </div>
       <canvas ref={attachFx} className="pointer-events-none fixed inset-0 z-50" />
     </main>
   );

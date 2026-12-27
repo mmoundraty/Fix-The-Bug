@@ -4,8 +4,8 @@ import { EFFECTS } from '@/game/config/equipment';
 import { type SecuritySolution, type SecuritySpec, headStart, joined } from '@/game/puzzles/security';
 import { audio, ladder } from '@/lib/audio';
 import { startDrag } from '@/lib/drag';
-import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { RUST, fx } from '@/lib/fx';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
 import css from './security.module.css';
 import type { MinigameProps } from './types';
 
@@ -15,7 +15,6 @@ const HOLE = 40;
 /** How far the hand has to be from the middle of a lock, in cells, before the line moves on or steps back. */
 const ONWARD = 0.6;
 const BACK = 0.68;
-const RUST = ['#ab4a38', '#742f34', '#e88148'];
 const BOW = 'M36 54V33A14 14 0 0 1 64 33V54';
 
 const Padlock = () => (
@@ -64,10 +63,6 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
   };
   const canEnter = (from: number, to: number) => to >= 0 && !gaps.includes(to) && joined(spec, from, to) && (!path.current.includes(to) || to === path.current.at(-2));
 
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const later = (ms: number, run: () => void) => void timers.current.push(setTimeout(run, ms));
 
   /** Draws the loose end of the cable from the last lock to this point. */
@@ -101,7 +96,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     const rattle = setInterval(() => {
       const open = locks.current.filter((el) => el && el.dataset.on === undefined);
       const el = open[(Math.random() * open.length) | 0];
-      if (el && !document.hidden && !prefersReducedMotion()) el.firstElementChild!.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '-6deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 480 });
+      if (el && !unseen(el) && !prefersReducedMotion()) el.firstElementChild!.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '-6deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 480 });
     }, 1300);
     const pending = timers.current;
     return () => {
@@ -122,14 +117,14 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     const beat = 460 / route.length;
     path.current.forEach((c, i) =>
       later(90 + i * beat, () => {
-        burst(locks.current[c]!, { count: 5, speed: 150, size: 5 });
+        fx.burstOn(locks.current[c]!, { count: 5, speed: 150, size: 5 });
         if (i % 3 === 0) audio.sfx('rotate_tick', { gain: 0.6, pitch: ladder(Math.floor(i / 3)) });
       }),
     );
     later(620, () => {
       audio.sfx('lock', { pitch: -5 });
       audio.sfx('test_pass', { pitch: 12, gain: 0.45 });
-      burst(master.current!, { count: 24, speed: 260, size: 6 });
+      fx.burstOn(master.current!, { count: 24, speed: 260, size: 6 });
     });
   };
   const change = (next: number[]) => {
@@ -140,7 +135,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     speech.current!.textContent = `${route.length - next.length} locks open`;
     if (next.length > before) {
       audio.sfx('lock', { pitch: ladder(Math.floor((next.length / route.length) * 10)), gain: 0.62 });
-      burst(locks.current[next.at(-1)!]!, { count: 6, colors: RUST, speed: 150, size: 5 });
+      fx.burstOn(locks.current[next.at(-1)!]!, { count: 6, colors: RUST, speed: 150, size: 5 });
     } else audio.sfx(before - next.length > 1 ? 'slide' : 'drop', { gain: 0.6 });
     if (next.length === route.length) finish();
   };
@@ -153,7 +148,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     if (!wall) return;
     audio.sfx('drop', { gain: 0.5, pitch: -4 });
     const push = Math.abs(to - from) === 1 ? [`${(to - from) * 5}px 0`, `${(from - to) * 2}px 0`] : [`0 ${Math.sign(to - from) * 5}px`, `0 ${Math.sign(from - to) * 2}px`];
-    wall.animate([{ translate: '0 0' }, { translate: push[0]! }, { translate: push[1]! }, { translate: '0 0' }], { duration: 170 });
+    nudge(wall, [{ translate: '0 0' }, { translate: push[0]! }, { translate: push[1]! }, { translate: '0 0' }], { duration: 170 });
   };
   /** Moves the end of the line one lock towards the hand. Says whether it could. */
   const step = (dx: number, dy: number, far: number): boolean => {
@@ -188,9 +183,12 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button > 0 || over.current || busy.current) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const size = box.width / cols;
-    const at = (x: number, y: number) => [(x - box.left) / size, (y - box.top) / size] as const;
+    // Measured every time: the page can scroll in the middle of a long stroke.
+    const at = (x: number, y: number) => {
+      const box = field.current!.getBoundingClientRect();
+      const size = box.width / cols;
+      return [(x - box.left) / size, (y - box.top) / size] as const;
+    };
     const [u, v] = at(e.clientX, e.clientY);
     const c = Math.max(0, Math.min(rows - 1, Math.floor(v))) * cols + Math.max(0, Math.min(cols - 1, Math.floor(u)));
     if (gaps.includes(c)) return;

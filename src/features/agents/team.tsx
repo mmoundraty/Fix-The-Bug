@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Meter } from '@/components/meter';
 import { Sheet } from '@/components/sheet';
@@ -7,8 +7,8 @@ import { AGENTS } from '@/game/config/agents';
 import { OFFICE_TIERS } from '@/game/config/office';
 import type { Agent, Job } from '@/game/types';
 import { audio } from '@/lib/audio';
-import { useNow } from '@/lib/use-now';
-import { openOverlay, tokensNow, useGame } from '@/stores/game';
+import { openOverlay, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import { AgentAvatar } from './avatar';
 import { AgentFile } from './file';
 import { Hiring } from './hiring';
@@ -28,10 +28,8 @@ export function Team() {
   const agent = agents.find((a) => a.id === picked) ?? null;
   const pick = (id: string | null) => {
     audio.sfx('press');
-    useGame.setState({ agentId: id });
+    openOverlay('team', id);
   };
-  // Closing the screen closes the file.
-  useEffect(() => () => useGame.setState({ agentId: null }), []);
   return (
     <Sheet title="Team" onClose={() => openOverlay(null)} className={css.team} aside={<p className="hud text-sm text-ink-3">{agents.length} of {desks} desks taken</p>}>
       <div className={css.floor}>
@@ -63,7 +61,7 @@ function Badge({ agent, job, now, open, onOpen }: { agent: Agent; job: Job | und
         <span className={css.portrait}><AgentAvatar type={agent.type} seed={agent.seed} mood={agentMood(agent, snap.jobs, now)} size={96} /></span>
         <b>{agent.name}</b>
         <small>{def.name.replace(' Agent', '')}, level {agent.level}</small>
-        <span className={css.doing}>{job ? jobLabel(snap, job, now) : idleReason(snap, agent, tokensNow({ snap }, now))}</span>
+        <span className={css.doing}>{job ? jobLabel(snap, job, now) : idleReason(snap, agent)}</span>
         {working ? <Meter value={jobProgress(job, now)} label="Progress" color="var(--color-ai)" /> : <span className="h-[7px]" />}
         {job?.status === 'review' && <em><Icon name="eye" size={16} /></em>}
       </button>

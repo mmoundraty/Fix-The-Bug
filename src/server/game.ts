@@ -39,12 +39,23 @@ async function ensurePlayer(userId: string): Promise<void> {
   }
 }
 
-export async function runCommand(userId: string, command: Command): Promise<CommandResult> {
+/** Whoever sends a lot at once queues here, one line per player, and not on the few connections everybody shares. */
+const lines = new Map<string, Promise<unknown>>();
+export function runCommand(userId: string, command: Command): Promise<CommandResult> {
+  const run = () => transact(userId, command);
+  const turn = (lines.get(userId) ?? Promise.resolve()).then(run, run);
+  lines.set(userId, turn);
+  const leave = () => void (lines.get(userId) === turn && lines.delete(userId));
+  turn.then(leave, leave);
+  return turn;
+}
+
+async function transact(userId: string, command: Command): Promise<CommandResult> {
   await ensurePlayer(userId);
   return db.$transaction(
     async (tx) => {
       const player = (await lockPlayer(tx, userId))!;
-      const world = await loadWorld(tx, player.id, player.now);
+      const world = await loadWorld(tx, player.id);
       const before = structuredClone(world);
       const events = execute(world, { now: player.now, uuid: randomUUID }, command);
       await saveWorld(tx, before, world);
@@ -62,8 +73,9 @@ export async function peek(userId: string): Promise<Snapshot | null> {
   return db.$transaction(async (tx) => {
     const [clock] = await tx.$queryRaw<{ now: number }[]>`SELECT (extract(epoch from clock_timestamp()) * 1000)::float8 AS "now"`;
     const now = Math.floor(clock!.now);
-    return toSnapshot(await loadWorld(tx, player.id, now), now);
-  });
+    return toSnapshot(await loadWorld(tx, player.id), now);
+    // Nothing is locked here, so without this a command saved in the meantime would be half in and half out of what is read.
+  }, { isolationLevel: 'RepeatableRead' });
 }
 
 /** Ledger and analytics. Everything here is derived from the change itself, so it cannot disagree with it. */

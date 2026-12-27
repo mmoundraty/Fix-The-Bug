@@ -18,15 +18,16 @@ export interface Shell {
   /** Edge of the floor covering, then the foundation below it. */
   edge: string;
   base: string;
-  sink?: number;
 }
+/** How deep the foundation goes. */
+const SINK = 0.26;
 
 export function shell(s: Stage, o: Shell) {
-  const { w, d, h, sink = 0.26 } = o;
+  const { w, d, h } = o;
   s.room = [w, d];
   const f = s.floor;
   // Front faces of the slab, then the floor on top.
-  f.box(-T, -T, -sink, w + T, d + T, sink, o.base, { top: o.floor });
+  f.box(-T, -T, -SINK, w + T, d + T, SINK, o.base, { top: o.floor });
   f.on('y', -T, d, -0.07).rect(0, 0, w + T, 0.07, o.edge);
   f.on('x', w, -T, -0.07).rect(0, 0, d + T, 0.07, o.edge);
 
@@ -34,8 +35,8 @@ export function shell(s: Stage, o: Shell) {
   p.poly('x', [[0, 0, 0], [0, d, 0], [0, d, h], [0, 0, h]], o.left);
   p.poly('y', [[0, 0, 0], [w, 0, 0], [w, 0, h], [0, 0, h]], o.right);
   // Cut ends and top.
-  p.poly('y', [[-T, d, -sink], [0, d, -sink], [0, d, h], [-T, d, h]], o.cap);
-  p.poly('x', [[w, -T, -sink], [w, 0, -sink], [w, 0, h], [w, -T, h]], o.cap);
+  p.poly('y', [[-T, d, -SINK], [0, d, -SINK], [0, d, h], [-T, d, h]], o.cap);
+  p.poly('x', [[w, -T, -SINK], [w, 0, -SINK], [w, 0, h], [w, -T, h]], o.cap);
   p.poly('z', [[-T, -T, h], [w, -T, h], [w, 0, h], [0, 0, h], [0, d, h], [-T, d, h]], o.cap);
   if (o.skirting) {
     p.on('x', 0, 0, 0).rect(0, 0, d, 0.11, o.skirting);
@@ -83,7 +84,7 @@ export function opening(
   v: number,
   w: number,
   h: number,
-  o: { sky: string; frame: string; reveal: string; bars?: V2; bar?: number; outside?: (at: ReturnType<Pen['on']>) => void; sill?: string | false },
+  o: { sky: string; frame: string; reveal: string; bars?: V2; bar?: number; outside?: (at: ReturnType<Pen['on']>) => void },
 ) {
   const f = p.on('y', u, 0, v);
   const glow: Ink = { raw: true };
@@ -96,5 +97,5 @@ export function opening(
   for (let i = 1; i < nx; i++) f.rect((w / nx) * i - b / 2, 0, b, h, o.frame);
   for (let i = 1; i < ny; i++) f.rect(0, (h / ny) * i - b / 2, w, b, o.frame);
   f.rect(-b, -b, w + 2 * b, b, o.frame).rect(-b, h, w + 2 * b, b, o.frame).rect(-b, 0, b, h, o.frame).rect(w, 0, b, h, o.frame);
-  if (o.sill !== false) p.box(u - 0.08, 0, v - 0.07, w + 0.16, 0.12, 0.045, o.sill ?? o.frame);
+  p.box(u - 0.08, 0, v - 0.07, w + 0.16, 0.12, 0.045, o.frame);
 }

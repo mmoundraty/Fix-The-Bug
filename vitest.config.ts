@@ -5,7 +5,7 @@ const alias = { '@': path.resolve(import.meta.dirname, 'src') };
 export default defineConfig({
   test: {
     projects: [
-      { resolve: { alias }, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], environment: 'node' } },
+      { resolve: { alias }, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], environment: 'node', testTimeout: 20_000 } },
       {
         resolve: { alias: { ...alias, 'server-only': path.resolve(import.meta.dirname, 'tests/integration/server-only.ts') } },
         test: {

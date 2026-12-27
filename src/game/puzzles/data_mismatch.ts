@@ -3,7 +3,7 @@ import { EFFECTS } from '../config/equipment';
 import { type Rng, chance, int, pick, shuffle } from '../rng';
 import type { Puzzle, Words } from './types';
 
-export const KINDS = ['number', 'text', 'date', 'yesNo'] as const;
+const KINDS = ['number', 'text', 'date', 'yesNo'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface DataMismatchSpec {

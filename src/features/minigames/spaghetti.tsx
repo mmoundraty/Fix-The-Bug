@@ -78,10 +78,7 @@ export function SpaghettiGame({ spec, equipment, compact, onProgress, onSolve }:
     };
   }, [first, opening, strands]);
 
-  const pop = (k: number, colors?: readonly string[]) => {
-    const r = els.current[k]!.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: colors ? 7 : 10, speed: 170, size: 5, ...(colors && { colors }) });
-  };
+  const pop = (k: number, colors?: readonly string[]) => fx.burstOn(els.current[k]!, { count: colors ? 7 : 10, speed: 170, size: 5, ...(colors && { colors }) });
 
   const finish = () => {
     over.current = true;

@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { ECONOMY } from '@/game/config/economy';
+import { crittersOn } from '@/game/config/economy';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
+import { center } from '@/lib/drag';
 import { money } from '@/lib/format';
 import { fx } from '@/lib/fx';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -16,11 +17,12 @@ const SHELLS = [['#e88148', '#b9552f'], ['#ff6358', '#b23a3c'], ['#ffcb52', '#c7
 export function Critters({ contract }: { contract: Contract }) {
   const [critter, setCritter] = useState<number | null>(null);
   const infested = contract.modifier === 'infested';
-  const over = contract.kind === 'tutorial' || contract.critters >= ECONOMY.critterMaxPerContract * (infested ? 4 : 1);
+  const { everyMs, max } = crittersOn(contract);
+  const over = contract.kind === 'tutorial' || contract.critters >= max;
   const since = contract.critterAt ?? contract.acceptedAt ?? 0;
   useEffect(() => {
     if (critter !== null || over) return;
-    const ready = since + ECONOMY.critterCooldownMs * (infested ? 0.3 : 1) - serverNow();
+    const ready = since + everyMs - serverNow();
     let timer: ReturnType<typeof setTimeout>;
     const hatch = () => {
       if (document.hidden) timer = setTimeout(hatch, 5000);
@@ -28,7 +30,7 @@ export function Critters({ contract }: { contract: Contract }) {
     };
     timer = setTimeout(hatch, Math.max(0, ready) + (infested ? 1500 + Math.random() * 5000 : 6000 + Math.random() * 34_000));
     return () => clearTimeout(timer);
-  }, [critter, over, infested, since]);
+  }, [critter, over, infested, everyMs, since]);
   return <div className={css.floor}>{critter !== null && <Critter key={critter} shell={SHELLS[critter % 3]!} contractId={contract.id} onGone={() => setCritter(null)} />}</div>;
 }
 
@@ -102,8 +104,7 @@ function Critter({ shell: [light, dark], contractId, onGone }: { shell: readonly
 
   const squash = () => {
     if (flat) return;
-    const r = el.current!.getBoundingClientRect();
-    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const { x, y } = center(el.current!);
     setFlat(true);
     audio.sfx('squash');
     fx.burst(x, y, { count: 16, colors: [light, dark, '#fff2c4'], speed: 210, size: 6 });

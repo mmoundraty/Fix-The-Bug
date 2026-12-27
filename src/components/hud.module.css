@@ -15,6 +15,8 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
+  /* Gives way first where the bar is tight. */
+  min-width: 0;
   text-align: left;
 }
 .badge {
@@ -29,17 +31,25 @@
   box-shadow: inset 0 -5px 0 #1f56ad, inset 0 2px 0 rgb(255 255 255 / 0.35);
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
 }
+.career {
+  min-width: 0;
+}
 .career b {
   display: block;
-  margin-bottom: 5px;
+  overflow: hidden;
+  /* The tails of letters hang below the line, and would be cut off with the rest. */
+  padding-bottom: 3px;
+  margin-bottom: 2px;
   font: 400 12px/1 var(--font-hud);
   color: var(--color-ink-2);
+  text-overflow: ellipsis;
 }
 /* Ten chunky segments, like a health bar rather than a loading bar. */
 .xp {
   position: relative;
   display: block;
   width: 180px;
+  max-width: 100%;
   height: 11px;
   background: var(--color-slab);
 }

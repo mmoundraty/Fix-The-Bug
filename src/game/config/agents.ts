@@ -70,8 +70,8 @@ export const AGENTS: Record<AgentType, AgentDef> = {
     context: 2,
     efficiency: 1,
     multitask: 1,
-    specialties: ['runtime', 'infinite_loop'],
-    canFix: ['syntax', 'broken_function', 'memory_leak', 'test_failure'],
+    specialties: ['runtime', 'infinite_loop', 'broken_function'],
+    canFix: ['syntax', 'memory_leak', 'test_failure'],
     color: '#ff8a5c',
     names: ['Trace', 'Watson', 'Bloodhound', 'Clue', 'Marlowe', 'Sniff'],
     lines: { start: 'Something here is lying to me.', done: 'Case closed.', fail: 'The trail went cold.', idle: 'Re-reading old stack traces.' },
@@ -196,7 +196,8 @@ export const AGENTS: Record<AgentType, AgentDef> = {
     role: 'Runs the team: takes contracts, assigns bugs, delivers',
     unlockLevel: 50,
     hireCost: price(50, 55),
-    speed: 0,
+    // Only for running tests when there is no testing agent. About half as fast as one.
+    speed: 0.6,
     accuracy: 0.98,
     context: 5,
     efficiency: 0.8,
@@ -209,35 +210,40 @@ export const AGENTS: Record<AgentType, AgentDef> = {
   },
 };
 
-/** One quirk per hire. Small enough to add character, never enough to make a hire a mistake. */
-export const QUIRKS = {
-  night_owl: { name: 'Night owl', text: '20% faster while you are away' },
-  perfectionist: { name: 'Perfectionist', text: '+5% accuracy, 10% slower' },
-  speedrunner: { name: 'Speedrunner', text: '15% faster, -4% accuracy' },
-  frugal: { name: 'Frugal', text: 'Uses 20% fewer tokens' },
-  bookworm: { name: 'Bookworm', text: 'Learns 30% faster' },
+export const QUIRK_KEYS = ['night_owl', 'perfectionist', 'speedrunner', 'frugal', 'bookworm', 'lucky'] as const;
+export type Quirk = (typeof QUIRK_KEYS)[number];
+/** One quirk per hire. Small enough to add character, never enough to make a hire a mistake. Accuracy is added, the rest are factors. */
+export const QUIRKS: Record<Quirk, { name: string; text: string; speed?: number; awaySpeed?: number; accuracy?: number; tokens?: number; learning?: number }> = {
+  night_owl: { name: 'Night owl', text: '20% faster while you are away', awaySpeed: 1.2 },
+  perfectionist: { name: 'Perfectionist', text: '+5% accuracy, 10% slower', speed: 0.9, accuracy: 0.05 },
+  speedrunner: { name: 'Speedrunner', text: '15% faster, -4% accuracy', speed: 1.15, accuracy: -0.04 },
+  frugal: { name: 'Frugal', text: 'Uses 20% fewer tokens', tokens: 0.8 },
+  bookworm: { name: 'Bookworm', text: 'Learns 30% faster', learning: 1.3 },
   lucky: { name: 'Lucky', text: 'Failed fixes never cause regressions' },
-} as const;
-export type Quirk = keyof typeof QUIRKS;
-export const QUIRK_KEYS = Object.keys(QUIRKS) as Quirk[];
+};
 
 export const AGENT_MAX_LEVEL = 30;
+/** Added to speed and accuracy with every level. */
+export const AGENT_LEVEL_SPEED = 0.02;
+export const AGENT_LEVEL_ACCURACY = 0.003;
 export const agentXpToNext = (level: number) => Math.round(12 * Math.pow(level, 1.55));
 
 export interface StatUpgrade {
   name: string;
   text: string;
+  /** What each tier adds. For token efficiency, what it multiplies token use by. */
+  step: number;
   maxTier: number;
   /** Fraction of the agent's hire cost for the first tier. */
   costShare: number;
   growth: number;
 }
 export const STAT_UPGRADES: Record<AgentStat, StatUpgrade> = {
-  speed: { name: 'Speed', text: '+12% repair speed', maxTier: 10, costShare: 0.45, growth: 1.75 },
-  accuracy: { name: 'Accuracy', text: '+2.5% clean fixes', maxTier: 6, costShare: 0.4, growth: 1.9 },
-  context: { name: 'Context', text: 'Holds bugs one difficulty higher', maxTier: 4, costShare: 0.9, growth: 2.4 },
-  efficiency: { name: 'Token efficiency', text: '-8% tokens per job', maxTier: 6, costShare: 0.35, growth: 1.8 },
-  multitask: { name: 'Multitasking', text: 'Works on one more bug at once', maxTier: 2, costShare: 3, growth: 6 },
+  speed: { name: 'Speed', text: '+12% repair speed', step: 0.12, maxTier: 10, costShare: 0.45, growth: 1.75 },
+  accuracy: { name: 'Accuracy', text: '+2.5% clean fixes', step: 0.025, maxTier: 6, costShare: 0.4, growth: 1.9 },
+  context: { name: 'Context', text: 'Holds bugs one difficulty higher', step: 1, maxTier: 4, costShare: 0.9, growth: 2.4 },
+  efficiency: { name: 'Token efficiency', text: '-8% tokens per job', step: 0.92, maxTier: 6, costShare: 0.35, growth: 1.8 },
+  multitask: { name: 'Multitasking', text: 'Works on one more bug at once', step: 1, maxTier: 2, costShare: 3, growth: 6 },
 };
 /** Price multiplier for each agent of the same type already on the team. */
 export const REHIRE_GROWTH = 1.9;

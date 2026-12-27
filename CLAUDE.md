@@ -20,13 +20,22 @@ This is Next.js 16.5: read `node_modules/next/dist/docs/` before relying on memo
 - `src/server/` is the shell: lock the player row, load the world, settle elapsed time, run one command, save, return a snapshot.
 - `src/stores/game.ts` holds the latest server snapshot and sends commands. The client animates; the server decides.
 - `src/features/*` are the screens and minigames. `src/lib/` holds audio, particles and drag helpers.
+- `docs/ARCHITECTURE.md` lists every folder, who owns which state, what each error means, and the places that need care. Read it
+  before touching the store, the agents or the server. `docs/TESTING.md` says what to run for which change.
 
 ## Rules
 - The browser is untrusted. Rewards, prices, timers and agent outcomes are computed on the server only.
 - Balance numbers live in `src/game/config/`, nowhere else.
+- Every command can be repeated without harm. The page repeats them after a lost answer, so a new one must stay that way.
+- What the player is looking at (open bug, receipt, urgent job, sheets) lives in the store, never in a component.
 - Puzzles are generated from a seed. Each one has `generate`, `validate` and `solve`, and a test proves every seed is solvable.
 - Never show progress that did not happen. Agent activity on screen comes from a real assignment.
+- A fixed bug leaves a test behind that fails without the fix.
 - No new dependencies unless a few lines cannot do the job. No abstraction with one user. Comments say why, not what.
+
+## Deciding what the game does
+Please the player, keep it stupid simple, make it very satisfying and very engaging. In doubt, take the choice that rewards the
+player, needs no new screen or setting, and shows what happened.
 
 ## Look and feel
 - Tokens are in `src/app/globals.css`. Clean is deep navy, cool and crisp. Dirt is warm rust and maroon pixels (`rot-1..5`).
@@ -40,8 +49,8 @@ This is Next.js 16.5: read `node_modules/next/dist/docs/` before relying on memo
 - React to pointer-down immediately, never after a server call. No animation may block the next input.
 - Hover 80 ms, grab 100 ms, snap 180 ms with about 8% overshoot, panels 200-300 ms. Ease out. Exits faster than entrances.
 - Animate `transform` and `opacity` only. Anything that runs per frame writes to refs or canvas, never React state.
-- Pause loops when hidden or idle. Never more than three flashes per second.
-- `html[data-motion="reduced"]` turns CSS motion off globally; JS and canvas motion must check it through `prefersReducedMotion()` in `src/lib/motion.ts`.
+- Pause loops when hidden or idle, also while a sheet covers them (`unseen` in `src/lib/motion.ts`). Never more than three flashes per second.
+- `html[data-motion="reduced"]` turns CSS motion off globally; JS and canvas motion must check it through `prefersReducedMotion()` in `src/lib/motion.ts`. Shakes and hops go through `nudge`, which does.
 - Sound goes through `audio.sfx(name)` only. The list of names is in `src/lib/audio/types.ts`.
 
 ## Mindset

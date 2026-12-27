@@ -100,17 +100,17 @@ export class Stage {
   }
 
   /** Marks the face of the last object as the screen of agent number `seat`. Arguments as for Face.frame, in its space. */
-  wire(seat: number, x: number, y: number, z: number, flip: boolean, u: number, front: number, v: number, w: number, h: number): this {
+  wire(seat: number, x: number, y: number, u: number, front: number, v: number, w: number, h: number): this {
     const item = this.items[this.items.length - 1]!;
     item.seat = seat;
-    new Pen(this.light).at(x, y, z, (p) => (item.frame = p.on('y', 0, front, 0).frame(u, v, w, h)), flip);
+    new Pen(this.light).at(x, y, 0, (p) => (item.frame = p.on('y', 0, front, 0).frame(u, v, w, h)));
     return this;
   }
 
   /** Reserves the place where agent number `seat` stands. */
-  stand(seat: number, x: number, y: number, z = 0): this {
-    this.items.push({ box: { x0: x - 0.22, y0: y - 0.22, z0: z, x1: x + 0.22, y1: y + 0.22, z1: z + 1.2 }, shapes: [], seat });
-    this.shadows.on('z', x + 0.05, y - 0.02, z).disc(0, 0, 0.3, this.light.shade, { op: this.light.shadow });
+  stand(seat: number, x: number, y: number): this {
+    this.items.push({ box: { x0: x - 0.22, y0: y - 0.22, z0: 0, x1: x + 0.22, y1: y + 0.22, z1: 1.2 }, shapes: [], seat });
+    this.shadows.on('z', x + 0.05, y - 0.02, 0).disc(0, 0, 0.3, this.light.shade, { op: this.light.shadow });
     return this;
   }
 

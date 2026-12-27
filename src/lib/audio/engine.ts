@@ -195,9 +195,6 @@ export class Engine {
       }),
     );
   }
-  get loaded() {
-    return this.takes.size;
-  }
 
   /** A random take, never the same one twice in a row. */
   take(group: Group) {

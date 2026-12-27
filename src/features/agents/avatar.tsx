@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, memo } from 'react';
 import { ICONS } from '@/components/icons';
 import type { AgentType } from '@/game/config/agents';
 import { AGENTS } from '@/game/config/agents';
@@ -190,10 +190,10 @@ export function AgentSprite({ type, seed, mood = 'idle', x = 0, y = 0, scale = 1
 }
 
 /** Standalone portrait: head and shoulders, square. */
-export function AgentAvatar({ size = 48, className, ...look }: AgentLook & { size?: number; className?: string }) {
+export const AgentAvatar = memo(function AgentAvatar({ size = 48, className, ...look }: AgentLook & { size?: number; className?: string }) {
   return (
     <svg viewBox="-30 -76.5 60 60" width={size} height={size} className={className} role="img" aria-label={AGENTS[look.type].name}>
       <AgentSprite {...look} />
     </svg>
   );
-}
+});

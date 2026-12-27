@@ -8,7 +8,8 @@ const create = () => {
   const connectionString = process.env.DATABASE_URL || local;
   // Building only reads the code; nothing connects before the first query.
   if (!connectionString && process.env.NEXT_PHASE !== 'phase-production-build') throw new Error('DATABASE_URL is not set. Run `npm run dev`, or see .env.example.');
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 10 }) });
+  // Without the limit a request waits for a free or a new connection for as long as it takes.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 10, connectionTimeoutMillis: 10_000 }) });
 };
 
 // Hot reload re-evaluates modules; keep one pool.

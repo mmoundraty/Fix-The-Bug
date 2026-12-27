@@ -12,7 +12,8 @@ import { contractInfo } from '@/game/engine/project';
 import type { Agent } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money } from '@/lib/format';
-import { send, toast, tokensNow, useGame } from '@/stores/game';
+import { useFocus } from '@/lib/use-focus';
+import { send, toast, useGame } from '@/stores/game';
 import { AgentAvatar } from './avatar';
 import { idleReason, jobLabel } from './labels';
 import { agentMood, jobProgress } from './phase';
@@ -36,7 +37,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
   const mood = agentMood(agent, snap.jobs, now);
   const contracts = snap.contracts.filter((c) => c.status === 'active' && c.kind !== 'tutorial');
   const says = mine.some((j) => j.status === 'active') ? def.lines.start : mine.length ? def.lines.fail : def.lines.idle;
-  useEffect(() => el.current?.focus({ preventScroll: true }), []);
+  useFocus(el);
   const assign = (contractId: string | null) => {
     audio.sfx('select_tool');
     void send({ type: 'assign_agent', agentId: agent.id, contractId });
@@ -62,7 +63,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
 
       <section>
         <h3>Right now</h3>
-        {mine.length === 0 && <p className={css.quiet}>{idleReason(snap, agent, tokensNow({ snap }, now))}</p>}
+        {mine.length === 0 && <p className={css.quiet}>{idleReason(snap, agent)}</p>}
         {mine.map((j) => (
           <div key={j.id} className={css.job}>
             <span className="min-w-0 flex-1">
@@ -70,7 +71,7 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
               {j.status === 'active' && <Meter value={jobProgress(j, now)} label="Progress" color="var(--color-ai)" className="mt-1.5" />}
             </span>
             {j.status === 'active' && <time>{duration(Math.max(0, j.endsAt - now))}</time>}
-            {j.status === 'active' && <button type="button" className="keycap keycap-dark keycap-sm" onClick={() => void send({ type: 'cancel_job', jobId: j.id })}>Stop</button>}
+            {j.status === 'active' && j.bugId && <button type="button" className="keycap keycap-dark keycap-sm" onClick={() => void send({ type: 'cancel_job', jobId: j.id })}>Stop</button>}
           </div>
         ))}
         <div className={css.where} role="group" aria-label="Works on">
@@ -92,7 +93,8 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
             <li>The whole team works 20% faster.</li>
             <li>Bugs go to whoever is best at them.</li>
             <li>The contract closest to done comes first.</li>
-            <li>Uncertain patches are checked before they reach you.</li>
+            <li>Uncertain patches are checked, so they never wait for you.</li>
+            <li>Without a testing agent, the tests still get run. Slowly.</li>
             <li>Finished work is delivered, and new contracts are taken.</li>
           </ul>
         </section>

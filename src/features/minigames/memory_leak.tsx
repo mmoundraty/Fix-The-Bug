@@ -36,6 +36,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
   const readout = useRef<HTMLSpanElement>(null);
   const pipes = useRef<SVGSVGElement>(null);
   const els = useRef<(SVGGElement | null)[]>([]);
+  /** How many fingers are on each joint. */
+  const fingers = useRef<Record<number, number>>({});
   const plant = useRef<ReturnType<typeof runPlant>>(null);
   const p = plantSize(narrow);
   const band = 1 - BAND * EFFECTS.magnet[equipment.mouse]!;
@@ -55,6 +57,7 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
     onSolve(order);
   });
   const tellLeaks = useEffectEvent(() => plant.current?.leak(leaking));
+  const keepWelding = useEffectEvent(() => held !== null && plant.current?.hold(held));
 
   useEffect(() => {
     const flow = runPlant(
@@ -64,6 +67,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
     );
     plant.current = flow;
     tellLeaks();
+    // The torch may be burning while a phone is turned.
+    keepWelding();
     return flow.stop;
   }, [spec, narrow, band]);
   // Every seal raises the pressure somewhere else.
@@ -79,9 +84,10 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
     if (plant.current?.hold(j)) return setHeld(j);
     audio.sfx('press', { gain: 0.5, pitch: 7 });
   };
-  const release = () => {
-    setHeld(null);
-    plant.current?.release();
+  /** Two thumbs can be on two joints. Letting go of one leaves the torch on the other. */
+  const release = (j: number) => {
+    setHeld((now) => (now === j ? null : now));
+    plant.current?.release(j);
   };
 
   const torch = held === null ? null : jointAt(p, joints[held]!);
@@ -109,7 +115,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
                 aria-label={`${state === 'leaking' ? 'Leaking joint, hold to seal' : state === 'sealed' ? 'Sealed joint' : 'Sound joint'}, between ${tanks[pair[0]]!.name} and ${tanks[pair[1]]!.name}`}
                 onPointerDown={(e) => {
                   if (e.button > 0) return;
-                  startDrag(e, { onEnd: release });
+                  fingers.current[j] = (fingers.current[j] ?? 0) + 1;
+                  startDrag(e, { onEnd: () => --fingers.current[j]! || release(j) });
                   hold(j);
                 }}
                 onContextMenu={(e) => e.preventDefault()}
@@ -119,8 +126,8 @@ export function MemoryLeakGame({ spec, equipment, compact, onProgress, onSolve }
                   e.stopPropagation();
                   if (!e.repeat) hold(j);
                 }}
-                onKeyUp={(e) => (e.key === 'Enter' || e.key === ' ') && release()}
-                onBlur={() => held === j && release()}
+                onKeyUp={(e) => (e.key === 'Enter' || e.key === ' ') && release(j)}
+                onBlur={() => release(j)}
               >
                 <Joint upright={upright} scale={p.joint} band={band} />
               </g>

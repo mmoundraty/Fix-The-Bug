@@ -228,14 +228,14 @@ function pacing(bot: Bot): string[] {
   return rows;
 }
 
-export const compact = (n: number) => {
+const compact = (n: number) => {
   const units = ['', 'K', 'M', 'B', 'T', 'Qa'];
   let i = 0;
   while (n >= 1000 && i < units.length - 1) (n /= 1000), i++;
   return i ? n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + units[i] : String(Math.round(n));
 };
 
-export function simulate(style: Style, days: number, seed = 7, log: (line: string) => void = () => {}) {
+function simulate(style: Style, days: number, seed = 7, log: (line: string) => void = () => {}) {
   const bot = new Bot(style, seed);
   const marks = CHECKPOINTS.filter((m) => m <= days * 1440 * MIN);
   const label = (ms: number) => (ms < HOUR ? `${ms / MIN}m` : ms < 24 * HOUR ? `${ms / HOUR}h` : `${ms / (24 * HOUR)}d`);

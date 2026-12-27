@@ -5,10 +5,11 @@ import { Sheet } from '@/components/sheet';
 import { BUGS } from '@/game/config/bugs';
 import { ECONOMY, MODIFIERS } from '@/game/config/economy';
 import { contractInfo, planProject } from '@/game/engine/project';
-import { contractSlots } from '@/game/engine/world';
+import { canTakeOffer, contractSlots, deskSpace } from '@/game/engine/world';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money, plural } from '@/lib/format';
+import { sleep } from '@/lib/sleep';
 import { activeContracts, openContract, openOverlay, send, serverNow, shownHealth, useGame } from '@/stores/game';
 import css from './board.module.css';
 import { AppPreview } from './preview';
@@ -20,12 +21,23 @@ export function ContractBoard() {
   const offers = snap.contracts.filter((c) => c.status === 'offered').sort((a, b) => Number(b.kind === 'daily') - Number(a.kind === 'daily') || a.slot - b.slot);
   const slots = contractSlots(snap);
   const free = active.length < slots;
+  const daily = canTakeOffer(snap);
+  /** Offers that carry a stamp but are not on the desk yet. They need their place there, too. */
+  const [taken, setTaken] = useState<readonly string[]>([]);
+  const onDesk = active.length + offers.filter((c) => taken.includes(c.id)).length;
+  const accept = async (id: string) => {
+    setTaken((all) => [...all, id]);
+    audio.sfx('stamp');
+    // The answer takes this card off the board, so the stamp comes first.
+    if (await send({ type: 'accept', contractId: id }, { after: sleep(420) })) openContract(id);
+    else setTaken((all) => all.filter((other) => other !== id));
+  };
   return (
     <Sheet
       title="Contracts"
       onClose={() => openOverlay(null)}
       aside={<>
-        <p className="text-sm text-ink-3">{free ? 'Pick your next client.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
+        <p className="flex-[1_1_9rem] text-sm text-ink-3">{free ? 'Pick your next client.' : daily ? 'Your desk is full, but today’s contract still fits.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
         <Reroll />
       </>}
     >
@@ -49,14 +61,13 @@ export function ContractBoard() {
         </ul>
       )}
       <ul className={css.offers}>
-        {offers.map((c) => <Offer key={c.id} contract={c} disabled={!free} />)}
+        {offers.map((c) => <Offer key={c.id} contract={c} taken={taken.includes(c.id)} disabled={onDesk >= deskSpace(snap, c.kind)} onAccept={() => accept(c.id)} />)}
       </ul>
     </Sheet>
   );
 }
 
-function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }) {
-  const [taken, setTaken] = useState(false);
+function Offer({ contract, taken, disabled, onAccept }: { contract: Contract; taken: boolean; disabled: boolean; onAccept: () => void }) {
   const info = contractInfo(contract);
   const twist = contract.modifier && MODIFIERS[contract.modifier];
   const { types, difficulty } = useMemo(() => {
@@ -66,20 +77,12 @@ function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }
       difficulty: Math.round(plan.bugs.reduce((sum, b) => sum + b.difficulty, 0) / plan.bugs.length),
     };
   }, [contract]);
-  const accept = async () => {
-    if (taken) return;
-    setTaken(true);
-    audio.sfx('stamp');
-    const [result] = await Promise.all([send({ type: 'accept', contractId: contract.id }), new Promise((r) => setTimeout(r, 420))]);
-    if (result) openContract(contract.id);
-    else setTaken(false);
-  };
   return (
     <li className={css.card} data-kind={contract.kind} data-twist={contract.modifier ?? undefined}>
       {(contract.kind === 'daily' || twist) && (
         <p className={css.ribbon}>{contract.kind === 'daily' ? 'Today only' : twist!.name}{twist && <small>{twist.text}</small>}</p>
       )}
-      <div className={css.photo}><AppPreview app={contract.key} client={contract.client} health={0.08} seed={contract.seed} live={false} className="block w-full" /></div>
+      <div className={css.photo}><AppPreview app={contract.key} client={contract.client} health={ECONOMY.baseHealth} seed={contract.seed} live={false} className="block w-full" /></div>
       <h2 className="hud">{info.name}</h2>
       <p className={css.client}>{info.client}</p>
       <p className={css.quote}>{info.brief}</p>
@@ -97,7 +100,7 @@ function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }
           <b>{money(contract.effort * contract.payRate)}</b>
           <span>{Math.round(contract.effort * contract.xpRate)} XP, {contract.rep} rep</span>
         </div>
-        <button type="button" className="keycap keycap-fix" data-target="accept" disabled={disabled || taken} onClick={accept}>Take the job</button>
+        <button type="button" className="keycap keycap-fix" data-target="accept" disabled={disabled || taken} onClick={onAccept}>Take the job</button>
       </footer>
       {taken && <span className={css.stamp}>Accepted</span>}
     </li>
@@ -108,6 +111,7 @@ function Reroll() {
   const at = useGame((s) => s.snap.player.rerolledAt);
   const hidden = useGame((s) => s.snap.player.stats.contracts < 2);
   const [, tick] = useState(0);
+  const [busy, setBusy] = useState(false);
   const wait = at === null ? 0 : at + ECONOMY.rerollCooldownMs - serverNow();
   useEffect(() => {
     if (wait <= 0) return;
@@ -115,14 +119,20 @@ function Reroll() {
     return () => clearTimeout(t);
   });
   if (hidden) return null;
+  const reroll = async () => {
+    setBusy(true);
+    audio.sfx('press');
+    await send({ type: 'reroll' });
+    setBusy(false);
+  };
   return (
-    <button type="button" className="keycap keycap-dark keycap-sm ml-auto" disabled={wait > 0} onClick={() => (audio.sfx('press'), void send({ type: 'reroll' }))}>
+    <button type="button" className="keycap keycap-dark keycap-sm ml-auto" disabled={busy || wait > 0} onClick={reroll}>
       <Icon name="reset" size={16} />{wait > 0 ? duration(wait) : 'New offers'}
     </button>
   );
 }
 
-/** Walking away needs a second press. */
+/** Walking away needs a second press. A double click is still the first. */
 function Abandon({ contract }: { contract: Contract }) {
   const [sure, setSure] = useState(false);
   useEffect(() => {
@@ -131,7 +141,7 @@ function Abandon({ contract }: { contract: Contract }) {
     return () => clearTimeout(t);
   }, [sure]);
   return (
-    <button type="button" className={`keycap keycap-sm ${sure ? 'keycap-err' : 'keycap-dark'}`} onClick={() => (sure ? void send({ type: 'abandon', contractId: contract.id }) : setSure(true))}>
+    <button type="button" className={`keycap keycap-sm ${sure ? 'keycap-err' : 'keycap-dark'}`} onClick={(e) => (sure && e.detail < 2 ? void send({ type: 'abandon', contractId: contract.id }) : setSure(true))}>
       {sure ? `Lose ${ECONOMY.abandonRepLoss} rep?` : 'Drop'}
     </button>
   );

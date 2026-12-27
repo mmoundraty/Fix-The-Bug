@@ -5,9 +5,10 @@ import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { does, faults, type RuntimeSolution, type RuntimeSpec } from '@/game/puzzles/runtime';
 import { audio } from '@/lib/audio';
-import { nearest, springTo, startDrag } from '@/lib/drag';
+import { center, nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
-import { prefersReducedMotion } from '@/lib/motion';
+import { nudge, prefersReducedMotion, unseen } from '@/lib/motion';
+import { sleep } from '@/lib/sleep';
 import { frame, type Made, Paints, Pictogram, Product } from './runtime-parts';
 import type { MinigameProps } from './types';
 import css from './runtime.module.css';
@@ -15,11 +16,6 @@ import css from './runtime.module.css';
 /** How near its socket a cartridge has to come, in px. */
 const REACH = 58;
 const SMOKE = ['#8a93ad', '#5b6480', '#3b445f'];
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const centre = (el: Element) => {
-  const b = el.getBoundingClientRect();
-  return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-};
 const smoke = (x: number, y: number, count: number) => fx.burst(x, y, { count, colors: SMOKE, speed: 70, angle: -Math.PI / 2, spread: 1, gravity: -190, life: 0.9, size: 9 });
 
 /** A machine that crashes halfway. Swap the cartridge that does the wrong thing and it runs through to the end. */
@@ -69,25 +65,35 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     const el = item.current!;
     const first = wrong[0];
     const beat = solved ? Math.min(150, 800 / steps) : 330;
+    /** Waits, and then goes on waiting for as long as nobody can see the machine. */
+    const rest = async (ms: number) => {
+      await sleep(ms);
+      while (live && unseen(el)) {
+        hum.set(0);
+        await sleep(300);
+      }
+    };
     const shake = (el: Element | null, px: number, ms: number) =>
       !prefersReducedMotion() && el?.animate([0, -px, px, -px * 0.6, px * 0.4, 0].map((x) => ({ transform: `translate(${x}px,${Math.abs(x) / 3}px)` })), { duration: ms });
     const run = async (round: number) => {
       const again = round > 0;
-      const left = el.parentElement!.getBoundingClientRect().left;
-      const xs = homes.current.slice(0, steps).map((h) => centre(h!).x - left);
+      const belt = el.parentElement!;
+      const left = belt.getBoundingClientRect().left + belt.clientLeft;
+      const xs = homes.current.slice(0, steps).map((h) => center(h!).x - left);
       setStage(0);
       setWreck(null);
       for (const a of el.getAnimations()) a.cancel();
       el.style.transform = `translate(${xs[0]! - 90}px,0)`;
       hum.set(0.35);
       for (const [i, x] of xs.entries()) {
-        await springTo(el, `translate(${x}px,0)`, { ms: beat * 0.62, easing: 'cubic-bezier(.4,0,.3,1)' });
+        // The wait keeps the pace when the way there takes no time, as with less motion.
+        await Promise.all([springTo(el, `translate(${x}px,0)`, { ms: beat * 0.62, easing: 'cubic-bezier(.4,0,.3,1)' }), sleep(beat * 0.62)]);
         if (!live) return;
-        heads.current[i]!.animate([{ transform: 'none' }, { transform: 'translateY(22px)', offset: 0.4 }, { transform: 'none' }], { duration: Math.max(140, beat * 0.6), easing: 'ease-in-out' });
-        await wait(beat * 0.2);
+        if (!prefersReducedMotion()) heads.current[i]!.animate([{ transform: 'none' }, { transform: 'translateY(22px)', offset: 0.4 }, { transform: 'none' }], { duration: Math.max(140, beat * 0.6), easing: 'ease-in-out' });
+        await rest(beat * 0.2);
         if (!live) return;
         setStage(i + 1);
-        const at = centre(el);
+        const at = center(el);
         if (i === first) {
           hum.set(0);
           setWreck(i);
@@ -100,9 +106,9 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
           fx.burst(at.x, at.y, { count: again ? 8 : 18, colors: ['#ff6358', '#ffb640', '#e88148'], speed: 240 });
           for (let puff = 0; puff < 4; puff++) {
             smoke(at.x, at.y - 10, again ? 3 : 7);
-            const cart = centre(carts.current[i]!);
+            const cart = center(carts.current[i]!);
             smoke(cart.x, cart.y - 24, again ? 2 : 5);
-            await wait(260);
+            await rest(260);
             if (!live) return;
           }
           await springTo(el, `translate(${x + 26}px,120px) rotate(64deg)`, { ms: 300, easing: 'cubic-bezier(.5,0,.9,.6)' });
@@ -110,11 +116,11 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
         }
         audio.sfx(solved ? 'test_pass' : 'slide', solved ? { pitch: i * 2 } : { gain: 0.3, pitch: i * 2 });
         fx.burst(at.x, at.y - 24, { count: 4, colors: ['#e8ebf5', '#aab4cf'], speed: 90, size: 4, life: 0.3 });
-        await wait(beat * 0.18);
+        await rest(beat * 0.18);
         if (!live) return;
       }
       // Off the belt, in an arc, onto the picture of what was ordered, which is drawn at another scale.
-      const [from, to] = [centre(el), centre(ticket.current!)];
+      const [from, to] = [center(el), center(ticket.current!)];
       const end = xs[steps - 1]!;
       const unit = el.clientWidth / 72;
       const grow = ticket.current!.clientWidth / view.size / unit;
@@ -131,10 +137,9 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     };
     void (async () => {
       for (let n = 0; live; n++) {
-        while (document.hidden && live) await wait(300);
-        if (live) await run(n);
+        await run(n);
         if (solved) break;
-        await wait(260);
+        await rest(260);
       }
       hum.stop();
     })();
@@ -150,7 +155,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
   const swap = async (tray: number, step: number) => {
     if (busy.current.has(tray) || busy.current.has(step)) return;
     busy.current.add(tray).add(step);
-    const [a, b] = [homes.current[tray]!, homes.current[step]!].map(centre) as [{ x: number; y: number }, { x: number; y: number }];
+    const [a, b] = [homes.current[tray]!, homes.current[step]!].map(center) as [{ x: number; y: number }, { x: number; y: number }];
     const [inn, out] = [new DOMMatrix(getComputedStyle(carts.current[tray]!).transform), new DOMMatrix(getComputedStyle(carts.current[step]!).transform)];
     // The newest arrangement, not the one from when the drag began: two fingers can be at work.
     const was = newest.current;
@@ -185,9 +190,9 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     if (!left) onSolve(next.slice(0, steps));
   };
 
-  const hop = (el: HTMLElement | null | undefined) => el?.animate([{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+  const hop = (el: HTMLElement | null | undefined) => nudge(el, [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
   const refuse = (el: HTMLElement, step: number) => {
-    const at = centre(homes.current[step]!);
+    const at = center(homes.current[step]!);
     audio.sfx('reject');
     fx.floater(at.x, at.y - 20, 'does not fit', 'var(--color-err)');
     void springTo(el, 'translate(0,0)', { ms: 240 });
@@ -200,13 +205,14 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     for (let k = steps; k < places.length; k++) if (socketOf(places[k]!) === place) hop(carts.current[k]);
   };
   const grab = (e: React.PointerEvent<HTMLButtonElement>, place: number) => {
-    if (busy.current.has(place) || solved) return;
     const el = e.currentTarget;
-    const home = centre(homes.current[place]!);
+    // A second finger on the same cartridge would swap it back.
+    if (e.button > 0 || busy.current.has(place) || solved || 'held' in el.dataset) return;
+    const home = center(homes.current[place]!);
     const inside = place < steps;
     const kind = socketOf(places[place]!);
     // From the tray into the machine, or the other way round.
-    const targets = places.flatMap((_, k) => (k < steps === inside ? [] : [{ k, ...centre(homes.current[k]!) }]));
+    const targets = places.flatMap((_, k) => (k < steps === inside ? [] : [{ k, ...center(homes.current[k]!) }]));
     let near: (typeof targets)[number] | null = null;
     const fits = (k: number) => (inside ? socketOf(places[k]!) === place : k === kind);
     const mark = (next: typeof near) => {
@@ -217,6 +223,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
     };
     for (const a of el.getAnimations()) a.cancel();
     setHeld(place);
+    el.dataset.held = '';
     audio.sfx('grab');
     startDrag(e, {
       onMove({ dx, dy }) {
@@ -225,11 +232,14 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
         const pull = at && fits(at.k) ? 0.35 : 0;
         el.style.transform = `translate(${dx + (at ? (at.x - home.x - dx) * pull : 0)}px,${dy + (at ? (at.y - 22 - home.y - dy) * pull : 0)}px) rotate(${Math.max(-7, Math.min(7, dx * 0.03))}deg)`;
       },
-      onEnd({ dx, dy }, cancelled) {
+      onEnd({ tap: still }, lost) {
         const hit = near;
         mark(null);
         setHeld(null);
-        if (!cancelled && Math.hypot(dx, dy) < 6) {
+        delete el.dataset.held;
+        // Another finger may have finished the machine meanwhile.
+        const cancelled = lost || !faults(spec, newest.current.slice(0, steps)).length;
+        if (!cancelled && still) {
           el.style.transform = '';
           return tap(place);
         }
@@ -262,7 +272,7 @@ export function RuntimeGame({ spec, equipment, onProgress, onSolve }: MinigamePr
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
             e.stopPropagation();
-            tap(place);
+            if (!e.repeat) tap(place);
           }}
         >
           <i className={css.grip} />

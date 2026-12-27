@@ -9,7 +9,10 @@ import css from './settings.module.css';
 export function AccountForm({ focus }: { focus: boolean }) {
   const account = useGame((s) => s.account);
   const delivered = useGame((s) => s.snap.player.stats.contracts);
-  const [mode, setMode] = useState<'sign_up' | 'sign_in'>(focus ? 'sign_in' : 'sign_up');
+  const [wanted, setMode] = useState<'sign_up' | 'sign_in'>(focus ? 'sign_in' : 'sign_up');
+  const signedOut = useGame((s) => s.signedOut);
+  // There is no company left in this browser to attach an email to.
+  const mode = signedOut ? 'sign_in' : wanted;
   const [state, setState] = useState<'idle' | 'busy' | 'confirm'>('idle');
   const [error, setError] = useState<string | null>(null);
   const el = useRef<HTMLElement>(null);
@@ -17,7 +20,7 @@ export function AccountForm({ focus }: { focus: boolean }) {
     if (focus) el.current?.querySelector('input')?.focus();
   }, [focus]);
 
-  if (account && !account.isGuest)
+  if (account && !account.isGuest && !signedOut)
     return (
       <section ref={el}>
         <h2 className="hud">Your save</h2>
@@ -49,7 +52,7 @@ export function AccountForm({ focus }: { focus: boolean }) {
         <p role="status">Almost there. Open the link in the email we just sent you.</p>
       ) : (
         <>
-          <p>{signUp ? 'Right now it only exists in this browser. Add an email and it follows you anywhere.' : focus && delivered > 0 ? 'You have been signed out. Your company is safe, sign in to get back to it.' : 'Pick up a company you saved before.'}</p>
+          <p>{signUp ? 'Right now it only exists in this browser. Add an email and it follows you anywhere.' : !signedOut ? 'Pick up a company you saved before.' : account?.isGuest ? 'This browser lost the key to your company, and without an email there is no spare. Start a new one, or sign in to one you saved.' : 'You have been signed out. Your company is safe, sign in to get back to it.'}</p>
           {!signUp && !focus && delivered > 0 && <p className={css.careful}>The company you are running now has {plural(delivered, 'delivered contract')} and no email yet. Signing in elsewhere leaves it behind.</p>}
           <form key={mode} onSubmit={submit} className={css.form}>
             <label>Email<input type="email" name="email" required maxLength={200} autoComplete="email" /></label>
@@ -58,7 +61,8 @@ export function AccountForm({ focus }: { focus: boolean }) {
             {error && <p role="alert" className={css.error}>{error}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="keycap keycap-fix" disabled={state === 'busy'}>{signUp ? 'Save my company' : 'Sign in'}</button>
-              <button type="button" className="keycap keycap-dark" onClick={() => (setError(null), setMode(signUp ? 'sign_in' : 'sign_up'))}>{signUp ? 'I already have one' : 'Back'}</button>
+              {!signedOut ? <button type="button" className="keycap keycap-dark" onClick={() => (setError(null), setMode(signUp ? 'sign_in' : 'sign_up'))}>{signUp ? 'I already have one' : 'Back'}</button>
+                : account?.isGuest && <button type="button" className="keycap keycap-dark" onClick={() => location.reload()}>Start a new company</button>}
             </div>
           </form>
         </>

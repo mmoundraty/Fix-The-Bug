@@ -22,7 +22,7 @@ Open http://localhost:3000. The first start creates a real PostgreSQL in `.data/
 | `npm run dev` | Development server with its own database |
 | `npm run build`, then `npm run preview` | Production build, served locally |
 | `npm run typecheck`, `npm run lint` | Static checks |
-| `npm run test:unit` | Engine, puzzles, previews, audio |
+| `npm run test:unit` | Engine, puzzles, previews, audio, the browser's store |
 | `npm run test:integration` | The server against a real PostgreSQL |
 | `npm run test:e2e` | Builds, then plays the game in Chrome |
 | `npm run sim` | Thirty days of three kinds of player, using the real engine |
@@ -34,4 +34,5 @@ Open http://localhost:3000. The first start creates a real PostgreSQL in `.data/
 `src/lib` audio, particles, dragging · `tests` · `docs` · `references` research notes.
 
 Start with [ARCHITECTURE](docs/ARCHITECTURE.md) and [GAME_DESIGN](docs/GAME_DESIGN.md). To put it online, see
-[DEPLOYMENT](docs/DEPLOYMENT.md). What was tested and what was not is in [QA_REPORT](docs/QA_REPORT.md).
+[DEPLOYMENT](docs/DEPLOYMENT.md). What was tested and what was not is in [QA_REPORT](docs/QA_REPORT.md),
+what the clean-up of December 2026 changed in [CLEANUP_REPORT](docs/CLEANUP_REPORT.md).

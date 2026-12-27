@@ -1,7 +1,7 @@
 .room {
   position: absolute;
   inset: 0;
-  z-index: 45;
+  z-index: 36;
   display: grid;
   justify-items: center;
   align-items: start;

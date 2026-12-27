@@ -1,6 +1,7 @@
 'use client';
-import { type ComponentType, lazy } from 'react';
+import { type ComponentType, lazy, useEffect, useState } from 'react';
 import type { BugType } from '@/game/config/bugs';
+import { sleep } from '@/lib/sleep';
 import { CorruptionGame } from './corruption';
 import { SyntaxGame } from './syntax';
 import type { MinigameProps } from './types';
@@ -26,12 +27,34 @@ const LOADERS = {
   security: () => import('./security').then((m) => m.SecurityGame),
 } satisfies Record<Exclude<BugType, keyof typeof READY>, () => Promise<unknown>>;
 
+/** A file that does not arrive is asked for again, like every command: the network may only be gone for a moment. */
+const persist = (load: () => Promise<unknown>, attempt = 0): Promise<unknown> =>
+  load().catch(() => sleep(Math.min(15_000, 700 * 2 ** attempt)).then(() => persist(load, attempt + 1)));
+
 const GAMES = {
   ...READY,
-  ...Object.fromEntries(Object.entries(LOADERS).map(([type, load]) => [type, lazy(() => load().then((game) => ({ default: game as unknown as Game })))])),
+  ...Object.fromEntries(Object.entries(LOADERS).map(([type, load]) => [type, lazy(() => persist(load).then((game) => ({ default: game as Game })))])),
 } as unknown as Record<BugType, Game>;
 
 export const minigameFor = (type: BugType): Game => GAMES[type];
+/** Holds the bench open while its game is on the way. If that takes long, the server may have moved on to a newer version of this page. */
+export function Arriving() {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="grid h-[300px] place-content-center justify-items-center gap-3" data-loading>
+      {late && (
+        <>
+          <p>This tool is taking its time.</p>
+          <button type="button" className="keycap keycap-sm" onClick={() => location.reload()}>Load the page again</button>
+        </>
+      )}
+    </div>
+  );
+}
 /** Fetches mechanics before they are needed, so opening a bug never waits. */
 export function preloadMinigames(types: Iterable<BugType>): void {
   for (const type of new Set(types)) if (type in LOADERS) void LOADERS[type as keyof typeof LOADERS]().catch(() => {});

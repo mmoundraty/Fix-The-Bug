@@ -12,6 +12,10 @@
   scroll-behavior: smooth;
   outline: none;
 }
+/* Too narrow for the longest lines even in the smallest type: dirt out there has to stay within reach. */
+@media (max-width: 340px) {
+  .editor { overflow: auto; }
+}
 /* A single repair on its own has no page below it. */
 .editor[data-single] .code { padding-block: 0.6em 1em; }
 /* The very first file floats in the middle of the room. */

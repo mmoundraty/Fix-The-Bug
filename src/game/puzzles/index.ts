@@ -16,7 +16,7 @@ import { test_failure } from './test_failure';
 import type { Puzzle } from './types';
 import { ui_bug } from './ui_bug';
 
-export const PUZZLES = {
+const PUZZLES = {
   corruption,
   syntax,
   duplicate,

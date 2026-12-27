@@ -4,6 +4,7 @@ import type { Solver } from './types';
 
 /** Carries every record into its column. */
 export const solve: Solver<DataMismatchSpec, DataMismatchSolution> = async (page, root, { columns }, answer) => {
+  await root.locator('[data-column]').first().waitFor();
   for (const [i, c] of answer.entries()) {
     const chip = root.locator(`[data-record="${i}"]`);
     // Refactoring tools may have filed this one already.

@@ -16,8 +16,9 @@ export const POST = (request: Request) =>
   handle(async () => {
     const body = await readBody(request, schema);
     if (body instanceof Response) return body;
-    // Behind a proxy the first forwarded address is the client; without one everybody shares a bucket, which is fine locally.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    // Next.js fills this in where no proxy does. Behind a proxy the first address is the visitor's, provided the proxy
+    // replaces what visitors send themselves. They may send anything, so it is cut to the length of an address.
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim().slice(0, 64) || 'local';
     const limited = () => fail(429, 'slow_down', 'Too many attempts. Wait a few minutes.', 60_000);
     let confirmEmail = false;
     switch (body.type) {

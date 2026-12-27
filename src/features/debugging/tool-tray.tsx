@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
+import { meantForOthers } from '@/lib/keys';
 import { isFixed, send, useGame } from '@/stores/game';
 import { HEADS, type Head, SONAR_EVENT, headsFor, useTool } from './tools';
 import css from './workspace.module.css';
@@ -39,7 +40,7 @@ export function ToolTray({ contract }: { contract: Contract }) {
     return () => clearTimeout(t);
   }, [cooling, scanner]);
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || (e.target as Element).closest('button,input,[role=dialog]')) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('button') || meantForOthers(e)) return;
     if (e.key === ' ') {
       e.preventDefault();
       scan();

@@ -256,7 +256,7 @@ export const CONTRACTS: Record<ContractKey, ContractDef> = {
       { client: 'Consolidated Everything', brief: 'It merged with a rival company over the weekend. We found out from the news.' },
     ],
     paths: ['ledger/post.ts', 'ledger/reconcile.ts', 'payroll/run.ts', 'payroll/overtime.ts', 'approvals/chain.ts', 'approvals/escalate.ts', 'reports/quarterly.ts', 'reports/pivot.tsx', 'identity/roles.ts', 'identity/audit.ts', 'integrations/legacy.ts', 'integrations/export.ts', 'lib/fiscal.ts'],
-    words: { thing: 'record', things: 'records', acts: ['approve', 'reconcile', 'escalate', 'export'], fields: ['amount', 'approver', 'quarter', 'status'] },
+    words: { thing: 'record', things: 'records', acts: ['approve', 'reconcile', 'escalate', 'settle'], fields: ['amount', 'approver', 'quarter', 'status'] },
   },
 };
 

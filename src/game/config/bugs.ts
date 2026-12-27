@@ -20,8 +20,6 @@ export type BugType = (typeof BUG_TYPES)[number];
 
 export interface BugDef {
   name: string;
-  /** Imperative used on buttons and in logs. */
-  verb: string;
   /** What the player does, shown the first time this bug appears. One short sentence. */
   hint: string;
   /** What is wrong, in plain words, for the inspector. */
@@ -36,7 +34,6 @@ export interface BugDef {
 export const BUGS: Record<BugType, BugDef> = {
   corruption: {
     name: 'Code Corruption',
-    verb: 'Scrub',
     hint: 'Hold and drag across the grime to scrub it off.',
     symptom: 'Bit rot has grown over this block.',
     unlockLevel: 1,
@@ -45,7 +42,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   syntax: {
     name: 'Syntax Error',
-    verb: 'Snap in',
     hint: 'Drag the missing character into the gap.',
     symptom: 'A character has fallen out of the code.',
     unlockLevel: 1,
@@ -54,7 +50,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   duplicate: {
     name: 'Duplicate Code',
-    verb: 'Toss',
     hint: 'Fling away every exact copy. Keep the original and anything different.',
     symptom: 'The same block was pasted more than once.',
     unlockLevel: 2,
@@ -63,7 +58,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   broken_function: {
     name: 'Broken Function',
-    verb: 'Rewire',
     hint: 'Pull a wire from each output to the input with the same shape.',
     symptom: 'Inputs and outputs are disconnected.',
     unlockLevel: 3,
@@ -72,7 +66,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   infinite_loop: {
     name: 'Infinite Loop',
-    verb: 'Break out',
     hint: 'Turn the rings until the gaps line up with the exit.',
     symptom: 'This process never finds the way out.',
     unlockLevel: 5,
@@ -81,7 +74,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   ui_bug: {
     name: 'UI Bug',
-    verb: 'Realign',
     hint: 'Drag pieces back onto their outlines. Tap a wrong colour to change it.',
     symptom: 'The interface has slid apart.',
     unlockLevel: 6,
@@ -90,7 +82,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   memory_leak: {
     name: 'Memory Leak',
-    verb: 'Weld',
     hint: 'Press and hold on a leaking joint until it seals.',
     symptom: 'Memory is spilling out of its block.',
     unlockLevel: 8,
@@ -99,7 +90,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   runtime: {
     name: 'Runtime Error',
-    verb: 'Swap part',
     hint: 'Watch it run, find the part that fails, and swap in the right one.',
     symptom: 'It crashes halfway through.',
     unlockLevel: 10,
@@ -108,7 +98,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   test_failure: {
     name: 'Test Failure',
-    verb: 'Tune',
     hint: 'Drag the numbers until every check goes green.',
     symptom: 'Expected values do not match.',
     unlockLevel: 12,
@@ -117,7 +106,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   spaghetti: {
     name: 'Spaghetti Code',
-    verb: 'Untangle',
     hint: 'Move the knots until no two strands cross.',
     symptom: 'The logic is tied in knots.',
     unlockLevel: 16,
@@ -126,7 +114,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   data_mismatch: {
     name: 'Bad Data',
-    verb: 'Sort',
     hint: 'Flick each record into the column it belongs to.',
     symptom: 'Records are filed in the wrong place.',
     unlockLevel: 20,
@@ -135,7 +122,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   performance: {
     name: 'Bottleneck',
-    verb: 'Widen',
     hint: 'Move workers from idle stages to the clogged ones.',
     symptom: 'Traffic is stuck behind one slow stage.',
     unlockLevel: 24,
@@ -144,7 +130,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   dependency: {
     name: 'Broken Dependency',
-    verb: 'Reconnect',
     hint: 'Fit each package where its connectors match.',
     symptom: 'Packages no longer fit together.',
     unlockLevel: 28,
@@ -153,7 +138,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   race_condition: {
     name: 'Race Condition',
-    verb: 'Reorder',
     hint: 'Slide the tasks so nothing touches the same thing at the same time.',
     symptom: 'Two processes are fighting over the same thing.',
     unlockLevel: 32,
@@ -162,7 +146,6 @@ export const BUGS: Record<BugType, BugDef> = {
   },
   security: {
     name: 'Open Ports',
-    verb: 'Seal',
     hint: 'Draw one unbroken line through every open lock.',
     symptom: 'Parts of the system are exposed.',
     unlockLevel: 36,

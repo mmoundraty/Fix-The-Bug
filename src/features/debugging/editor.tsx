@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { composeFile } from '@/game/engine/project';
 import type { Contract } from '@/game/types';
+import { prefersReducedMotion } from '@/lib/motion';
 import { COMPACT, useMedia } from '@/lib/use-media';
 import { isFixed, useGame } from '@/stores/game';
 import { BugSection } from './bug-section';
@@ -29,7 +30,7 @@ export function Editor({ contract }: { contract: Contract }) {
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0, behavior: 'instant' });
-    scroller.current?.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.22,1,.36,1)' });
+    if (!prefersReducedMotion()) scroller.current?.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.22,1,.36,1)' });
   }, [contract.seed, fileIndex]);
 
   let line = 1;
@@ -51,7 +52,8 @@ export function Editor({ contract }: { contract: Contract }) {
           const bug = mine.find((b) => b.index === section.bug.index)!;
           line += (isFixed({ pending }, contract, bug) ? section.code.after : section.code.before).length + 1;
           return (
-            <div key={`${shape}${section.key}`}>
+            // Not `shape`: a bug that surfaces in this file must not rebuild the puzzle in the player's hands.
+            <div key={`${contract.seed}:${fileIndex}:${section.key}`}>
               <BugSection contract={contract} bug={bug} code={section.code} first={first} compact={compact} />
               <div className={css.gap} />
             </div>

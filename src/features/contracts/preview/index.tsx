@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { CONTRACTS, type ContractKey } from '@/game/config/contracts';
 import { hashSeed } from '@/game/rng';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, unseen } from '@/lib/motion';
 import { agentPlatform, enterprise, operatingSystem } from './corporate';
 import { cast, clean, REPAIRS, STAGGER, StageContext, WaveContext, type Product } from './kit';
 import { ecommerce, mobileApp, multiplayerGame } from './launch';
@@ -81,7 +81,7 @@ const Art = memo(function Art({ product, seed, healed, live }: { product: Produc
     if (!live || whole) return;
     const timer = setInterval(() => {
       const loose = svg.current!.querySelectorAll(`.${s.broken}[data-twitch]`);
-      if (!loose.length || document.hidden || prefersReducedMotion()) return;
+      if (!loose.length || unseen(svg.current) || prefersReducedMotion()) return;
       const jerk = [[3, -1], [0, 0], [-3, 2], [0, 0], [1, -3], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)`, easing: 'steps(1)' }));
       loose[Math.floor(Math.random() * loose.length)]!.animate(jerk, { duration: 400, composite: 'add' });
     }, 1300);
@@ -93,7 +93,7 @@ const Art = memo(function Art({ product, seed, healed, live }: { product: Produc
       ref={svg}
       width={360}
       height={270}
-      className={`${s.root} ${live ? s.live : s.still} ${finished ? '' : s.unfinished}`}
+      className={`${s.root} ${live ? '' : s.still} ${finished ? '' : s.unfinished}`}
       style={stage.clean}
     >
       <rect width={360} height={270} fill="#0a0d16" />

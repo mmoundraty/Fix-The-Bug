@@ -5,14 +5,14 @@ import { EFFECTS, EQUIPMENT_KEYS } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { DEFAULT_COSMETICS } from '../config/office';
 import { type Rng, chance, createRng, float, hashSeed, int, pick, weighted } from '../rng';
-import type { Contract, ContractKind, Ctx, Job, Stats, World } from '../types';
+import type { Bug, Contract, ContractKind, Ctx, Hotfix, Job, Stats, World } from '../types';
 import { planProject } from './project';
 
 /** A fresh, reproducible random stream for one decision. */
 export const roll = (world: World, tag: string): Rng =>
   createRng(hashSeed(world.player.seed, tag, world.player.rolls++));
 
-export const dayKey = (now: number) => new Date(now).toISOString().slice(0, 10);
+const dayKey = (now: number) => new Date(now).toISOString().slice(0, 10);
 /** ISO week, e.g. 2026-W52. Weeks start on Monday, UTC. */
 export function weekKey(now: number): string {
   const d = new Date(now);
@@ -21,14 +21,24 @@ export function weekKey(now: number): string {
   return `${year}-W${String(Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, '0')}`;
 }
 
-export const activeContracts = (w: World) => w.contracts.filter((c) => c.status === 'active');
-export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offered');
+/** Including today. */
+export const daysLeftInWeek = (now: number) => 7 - ((new Date(now).getUTCDay() + 6) % 7);
+
+export const activeContracts = (w: Pick<World, 'contracts'>) => w.contracts.filter((c) => c.status === 'active');
+export const offers = (w: Pick<World, 'contracts'>) => w.contracts.filter((c) => c.status === 'offered');
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;
+/** How many contracts may be open once this one is taken. Today's contract fits on top of a full desk, or a busy team would never leave room for it. */
+export const deskSpace = (w: Pick<World, 'equipment'>, kind: ContractKind) => contractSlots(w) + Number(kind === 'daily');
+/** Whether anything on the board can be taken right now. */
+export const canTakeOffer = (w: Pick<World, 'equipment' | 'contracts'>) => offers(w).some((c) => activeContracts(w).length < deskSpace(w, c.kind));
+export const tokenCap = (w: Pick<World, 'equipment'>) => EFFECTS.tokenCap[w.equipment.server]!;
 export const openBugs = (c: Contract) => c.bugs.filter((b) => b.status === 'open');
+/** In the player's hands. A tab that was closed never gives its bug back, so this runs out. */
+export const isHeld = (b: Pick<Bug, 'claimedAt'>, at: number) => b.claimedAt !== null && at - b.claimedAt < ECONOMY.claimMs;
+/** When a call on offer, or one already taken, runs out. */
+export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.takenAt + ECONOMY.claimMs);
 export const hasHidden = (c: Contract) => c.bugs.some((b) => b.status === 'hidden');
 
-/** Untouched projects still show a little life, so the meter always has somewhere to climb from. */
-export const BASE_HEALTH = 0.08;
 /** Works on snapshots too: hidden bugs are missing from the list there but counted in `effort`. */
 export function contractHealth(contract: Pick<Contract, 'effort' | 'bugs'>): number {
   let total = contract.effort;
@@ -38,7 +48,7 @@ export function contractHealth(contract: Pick<Contract, 'effort' | 'bugs'>): num
     if (b.regression) total += value;
     if (b.status === 'fixed') fixed += value;
   }
-  return total === 0 ? 1 : Math.min(1, BASE_HEALTH + (1 - BASE_HEALTH) * (fixed / total));
+  return total === 0 ? 1 : Math.min(1, ECONOMY.baseHealth + (1 - ECONOMY.baseHealth) * (fixed / total));
 }
 
 /** Someone who does not already have a card on the board or a project on the desk. */
@@ -79,9 +89,9 @@ function buildContract(
     bugCount: plan.bugs.length,
     hiddenCount: plan.bugs.filter((b) => b.hidden).length,
     effort: plan.effort,
-    payRate: payRate(best) * age * twist.pay * special * (1 + repRank(reputation).index * ECONOMY.repRankPay) * float(rng, 0.94, 1.08),
+    payRate: payRate(best) * age * twist.pay * special * (1 + repRank(reputation).index * ECONOMY.repRankPay) * float(rng, ...ECONOMY.payJitter),
     xpRate: xpRate(best) * age * twist.xp * special,
-    rep: Math.round((ECONOMY.repBase + tier * ECONOMY.repPerTier) * (kind === 'daily' || modifier === 'golden' ? 1.8 : 1)),
+    rep: Math.round((ECONOMY.repBase + tier * ECONOMY.repPerTier) * (kind === 'daily' || modifier === 'golden' ? ECONOMY.repSpecial : 1)),
     parSeconds: plan.parSeconds,
     periodKey,
     offeredAt: ctx.now,
@@ -98,7 +108,7 @@ function buildContract(
   };
 }
 
-export const TUTORIAL_SEED = 20_260_101;
+const TUTORIAL_SEED = 20_260_101;
 
 /** Writes the project's files and bugs into the contract and puts it on the player's desk. */
 export function startContract(contract: Contract, ctx: Ctx, hiddenMult: number): void {
@@ -116,7 +126,7 @@ export function startContract(contract: Contract, ctx: Ctx, hiddenMult: number):
     fixedBy: null,
     fixedAt: null,
   }));
-  // The scanner may have improved since the offer was written.
+  // The test runner may have improved since the offer was written, and then fewer bugs hide.
   contract.hiddenCount = contract.bugs.filter((b) => b.status === 'hidden').length;
 }
 
@@ -127,7 +137,7 @@ export function endContract(world: World, contract: Contract, status: 'completed
   world.contracts.splice(world.contracts.indexOf(contract), 1);
   world.ended.contracts.push(contract);
   for (const agent of world.agents) if (agent.contractId === contract.id) agent.contractId = null;
-  for (const job of world.jobs.filter((j) => j.contractId === contract.id)) endJob(world, job, 'cancelled', at);
+  for (const job of world.jobs.filter((j) => j.contractId === contract.id)) cancelJob(world, job, at);
 }
 
 export function endJob(world: World, job: Job, status: 'done' | 'failed' | 'cancelled', at: number): void {
@@ -135,6 +145,15 @@ export function endJob(world: World, job: Job, status: 'done' | 'failed' | 'canc
   job.resolvedAt = at;
   world.jobs.splice(world.jobs.indexOf(job), 1);
   world.ended.jobs.push(job);
+}
+
+export function cancelJob(world: World, job: Job, at: number): void {
+  if (job.status === 'active') {
+    // Work already done used its tokens; the rest comes back.
+    const left = Math.max(0, Math.min(1, (job.endsAt - at) / Math.max(1, job.endsAt - job.startedAt)));
+    world.player.tokens = Math.min(tokenCap(world), world.player.tokens + job.tokens * left);
+  }
+  endJob(world, job, 'cancelled', at);
 }
 
 const DAILY_SLOT = 99;
@@ -154,20 +173,22 @@ export function fillBoard(world: World, ctx: Ctx, prefer?: ContractKey): void {
     const shown = world.contracts.filter((c) => c.status === 'offered' || c.status === 'active').map((c) => c.key);
     const key =
       prefer ??
-      weighted(rng, unlocked.slice(-4).reverse().map((k, i) => [k, [5, 3.4, 2.2, 1.4][i]! / (1 + 2 * shown.filter((s) => s === k).length)] as const));
+      weighted(rng, unlocked.slice(-ECONOMY.offerWeights.length).reverse().map((k, i) => [k, ECONOMY.offerWeights[i]! / (1 + ECONOMY.offerCrowding * shown.filter((s) => s === k).length)] as const));
     prefer = undefined;
     const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level);
-    const modifier = twists.length && chance(rng, 0.24 + repRank(reputation).index * 0.02) ? weighted(rng, twists.map((m) => [m, MODIFIERS[m].weight] as const)) : null;
+    const modifier = twists.length && chance(rng, ECONOMY.twistChance + repRank(reputation).index * ECONOMY.twistPerRank) ? weighted(rng, twists.map((m) => [m, MODIFIERS[m].weight] as const)) : null;
     world.contracts.push(buildContract(world, ctx, rng, { key, kind: 'standard', slot, modifier }));
   }
   if (level >= FEATURES.daily) {
     const today = dayKey(ctx.now);
-    for (const stale of offers(world).filter((c) => c.kind === 'daily' && c.periodKey !== today)) world.contracts.splice(world.contracts.indexOf(stale), 1);
-    if (world.player.dailyKey !== today) {
+    // "Before", not "other than": a clock that is set back over midnight must not deal yesterday's again.
+    for (const stale of offers(world).filter((c) => c.kind === 'daily' && c.periodKey! < today)) world.contracts.splice(world.contracts.indexOf(stale), 1);
+    if ((world.player.dailyKey ?? '') < today) {
       world.player.dailyKey = today;
       const rng = createRng(hashSeed(today, 'daily'));
-      const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, 3))]!;
-      const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level && m !== 'golden');
+      const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, ECONOMY.dailyNewest))]!;
+      // Dailies hide nothing, so they cannot be undocumented.
+      const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level && m !== 'golden' && m !== 'undocumented');
       const modifier = twists.length ? twists[int(rng, 0, twists.length - 1)]! : null;
       world.contracts.push(buildContract(world, ctx, rng, { key, kind: 'daily', slot: DAILY_SLOT, modifier, periodKey: today }));
     }
@@ -204,8 +225,7 @@ export function newWorld(ctx: Ctx, { id, seed, company = 'Untitled Studio' }: { 
     tutorial: { step: 0, done: false, seen: [] },
   };
   const first = buildContract(world, ctx, createRng(TUTORIAL_SEED), { key: 'calculator', kind: 'tutorial', slot: 0, modifier: null });
-  // Fixed, generous and round: the first payday should feel like one.
-  Object.assign(first, { client: 0, payRate: 40, xpRate: 24 });
+  Object.assign(first, { client: 0, payRate: ECONOMY.tutorialPay, xpRate: ECONOMY.tutorialXp });
   startContract(first, ctx, 1);
   world.contracts.push(first);
   fillBoard(world, ctx);
