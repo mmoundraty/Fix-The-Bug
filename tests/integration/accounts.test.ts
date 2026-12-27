@@ -52,4 +52,12 @@ describe('built-in accounts', () => {
     const { email } = await db.user.findUniqueOrThrow({ where: { id: userId } });
     expect(await said(signIn(email!, email === a ? 'correct horse' : 'battery staple'))).toBe('done');
   });
+
+  it('do not report a failure when a sign-up is only repeated', async () => {
+    await guest();
+    const email = address();
+    expect(await said(signUp(email, 'correct horse'))).toBe('done');
+    expect(await said(signUp(email, 'correct horse'))).toBe('done');
+    expect(await said(signUp(address(), 'correct horse'))).toBe('You are already signed in.');
+  });
 });
