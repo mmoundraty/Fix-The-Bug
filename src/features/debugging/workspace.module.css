@@ -41,6 +41,16 @@
   }
   .workspace > aside:nth-of-type(2) { border: 0; }
 }
+/* A phone held sideways is too low for all of that: the tools move beside the code, and the app makes room. */
+@media (max-width: 1180px) and (max-height: 480px) {
+  .workspace,
+  .workspace[data-bare],
+  .workspace[data-first] {
+    grid-template: 'project project' auto 'center rail' minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  .workspace > aside:nth-of-type(2) { display: none; }
+  .rail { width: 13rem; }
+}
 
 /* ── Hotbar ──────────────────────────────────────────────────────────────── */
 .tray {
@@ -80,7 +90,7 @@
 @keyframes refill {
   to { transform: scaleY(0); }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1180px) and (max-height: 480px) {
   .tray { gap: 3px; }
   .tool { width: 42px; height: 44px; }
   .tool kbd { display: none; }
