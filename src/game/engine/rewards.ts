@@ -7,7 +7,7 @@ import { EFFECTS } from '../config/equipment';
 import { FEATURES, MAX_LEVEL, xpToNext } from '../config/levels';
 import { createRng, hashSeed, shuffle } from '../rng';
 import type { Bug, Contract, Ctx, GameEvent, Stats, World } from '../types';
-import { endContract, fillBoard, weekKey } from './world';
+import { daysLeftInWeek, endContract, fillBoard, weekKey } from './world';
 
 export type Emit = (event: GameEvent) => void;
 
@@ -135,8 +135,10 @@ export function refreshChallenges(world: World, ctx: Ctx): void {
   const week = weekKey(ctx.now);
   if ((world.challenges[0]?.periodKey ?? '') >= week) return;
   const possible = CHALLENGE_KEYS.filter((key) => {
-    const { metric } = CHALLENGES[key];
+    const { metric, goal } = CHALLENGES[key];
     if (metric === 'agentFixes') return world.agents.length > 0;
+    // One a day. Whoever starts late in the week could never finish.
+    if (metric === 'dailies') return goal <= daysLeftInWeek(ctx.now);
     return !metric.startsWith('bug:') || BUGS[metric.slice(4) as BugType].unlockLevel <= world.player.level;
   });
   world.challenges = shuffle(createRng(hashSeed(world.player.seed, week)), possible)

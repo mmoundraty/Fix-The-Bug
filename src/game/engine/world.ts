@@ -21,6 +21,9 @@ export function weekKey(now: number): string {
   return `${year}-W${String(Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, '0')}`;
 }
 
+/** Including today. */
+export const daysLeftInWeek = (now: number) => 7 - ((new Date(now).getUTCDay() + 6) % 7);
+
 export const activeContracts = (w: World) => w.contracts.filter((c) => c.status === 'active');
 export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offered');
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;

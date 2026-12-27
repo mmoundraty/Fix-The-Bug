@@ -191,6 +191,19 @@ describe('contracts', () => {
 });
 
 describe('the calendar', () => {
+  const friday = START + 4 * 86_400_000;
+
+  it('no challenge asks for more daily contracts than the week has days', () => {
+    const asked = (day: number) =>
+      Array.from({ length: 60 }, (_, seed) => {
+        const t = new Table(seed);
+        t.now = day;
+        t.world.player.settledAt = day;
+        return t.promote(12).world.challenges.map((c) => c.key);
+      }).flat();
+    expect(asked(START)).toContain('daily_4');
+    expect(asked(friday)).not.toContain('daily_4');
+  });
   it('no daily contract promises hidden bugs that it does not have', () => {
     for (let day = 0; day < 60; day++) {
       const t = new Table(1);
