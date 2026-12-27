@@ -18,8 +18,7 @@ const [W, D, H] = [1.2, 0.58, 0.7];
 const SCREEN = { x: 0.12, z: H + 0.12, w: 0.6, h: 0.37 };
 
 /** Agent number `i` works at (x, y). The desk is there before the hire is; the computer arrives with the agent. */
-export function seat(s: Stage, i: number, x: number, y: number, look: SeatLook, taken: boolean, o: { flip?: boolean; z?: number } = {}) {
-  const { flip = false, z = 0 } = o;
+export function seat(s: Stage, i: number, x: number, y: number, look: SeatLook, taken: boolean) {
   const desk = (p: Pen) => {
     const dark = mix(look.leg, p.light.shade, 0.3);
     if (look.base === 'box') {
@@ -48,11 +47,10 @@ export function seat(s: Stage, i: number, x: number, y: number, look: SeatLook, 
     if (i % 3 === 1) p.box(W - 0.3, 0.1, H, 0.2, 0.26, 0.03, '#f2ead6').box(W - 0.29, 0.12, H + 0.03, 0.18, 0.24, 0.02, '#cfe3f2');
     if (i % 4 === 2) p.cyl(W - 0.13, 0.15, H, 0.045, 0.08, '#d9dfee').sprite(W - 0.13, 0.15, H + 0.08, 'M0 0C-4 -1 -4 -5 -3 -7C-1 -5 0 -3 0 -8C2 -5 1 -3 3 -6C4 -3 3 -1 0 0Z', '#4f9a62');
   };
-  s.put({ size: [W, D, taken ? H + 0.55 : H], draw: desk }, x, y, { z, flip });
+  s.put({ size: [W, D, taken ? H + 0.55 : H], draw: desk }, x, y);
   if (!taken) return;
-  s.wire(i, x, y, z, flip, SCREEN.x, 0.215, SCREEN.z, SCREEN.w, SCREEN.h);
-  const [ax, ay] = [1.02, 0.92];
-  s.stand(i, x + (flip ? ay : ax), y + (flip ? ax : ay), z);
+  s.wire(i, x, y, SCREEN.x, 0.215, SCREEN.z, SCREEN.w, SCREEN.h);
+  s.stand(i, x + 1.02, y + 0.92);
 }
 
 const [SW, SH] = [SCREEN.w * 100, SCREEN.h * 100];

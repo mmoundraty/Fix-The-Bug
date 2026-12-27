@@ -28,7 +28,7 @@ export const corkboard = (w: number, h: number, frame: string, notes = 5): Prop 
 });
 
 /** A parcel, taped and labelled. */
-export function parcel(p: Pen, x: number, y: number, z: number, w: number, d: number, h: number, color = '#c79a62') {
+function parcel(p: Pen, x: number, y: number, z: number, w: number, d: number, h: number, color = '#c79a62') {
   slab(p, x, y, z, w, d, h, color);
   const tape = mix(color, '#fff3d6', 0.45);
   p.on('z', x, y, z + h).rect(w * 0.42, 0, w * 0.16, d, tape);

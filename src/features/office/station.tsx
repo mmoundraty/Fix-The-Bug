@@ -1,7 +1,7 @@
 // The founder's desk. Everything the player has bought for their own hands and eyes sits here.
 import type { EquipmentKey } from '@/game/config/equipment';
 import { chair, deskBody, slab, type DeskLook } from './furniture';
-import { mix, type Pen, type V3 } from './kit';
+import { mix, type Pen } from './kit';
 import { screen, type Art } from './screens';
 import type { Stage } from './stage';
 import css from './office.module.css';
@@ -12,7 +12,7 @@ const CASE = '#2a3250';
 const BEIGE = '#d6cbb0';
 
 /** Flat panel on a foot, standing at (x, y) on a surface at z. */
-export function monitor(p: Pen, x: number, y: number, z: number, w: number, h: number, art: Art, seed: number, body = CASE) {
+function monitor(p: Pen, x: number, y: number, z: number, w: number, h: number, art: Art, seed: number, body = CASE) {
   p.box(x + w / 2 - 0.11, y - 0.03, z, 0.22, 0.17, 0.015, body);
   p.box(x + w / 2 - 0.03, y + 0.02, z + 0.015, 0.06, 0.04, 0.1, body);
   p.box(x, y + 0.03, z + 0.1, w, 0.05, h, body);
@@ -51,15 +51,13 @@ function keyboard(p: Pen, x: number, y: number, z: number, tier: number) {
   if (tier === 3) f.rect(0.46, 0.025, 0.11, 0.115, '#9d92ff', { raw: true }).line([[0.47, 0.06], [0.56, 0.06]], '#1a2036', 0.7).line([[0.47, 0.1], [0.56, 0.1]], '#1a2036', 0.7);
 }
 
-export function mug(p: Pen, x: number, y: number, z: number, color: string, steam = true) {
+function mug(p: Pen, x: number, y: number, z: number, color: string) {
   p.cyl(x, y, z, 0.05, 0.11, color, { top: '#3b2420' });
   p.sprite(x, y, z + 0.055, 'M2.6 -1.6C5.4 -2.4 5.4 2 2.4 1.6', color, { w: 1 });
-  if (steam) {
-    p.group(css.steam!, (q) => {
-      q.sprite(x, y, z + 0.13, 'M-1 0C-3 -3 1 -4 -1 -8', '#e8ebf5', { w: 0.8, op: 0.5 });
-      q.sprite(x, y, z + 0.13, 'M1.4 -1C3 -4 0 -6 1.6 -10', '#e8ebf5', { w: 0.8, op: 0.35 });
-    });
-  }
+  p.group(css.steam!, (q) => {
+    q.sprite(x, y, z + 0.13, 'M-1 0C-3 -3 1 -4 -1 -8', '#e8ebf5', { w: 0.8, op: 0.5 });
+    q.sprite(x, y, z + 0.13, 'M1.4 -1C3 -4 0 -6 1.6 -10', '#e8ebf5', { w: 0.8, op: 0.35 });
+  });
 }
 
 /** The tool in the player's hand, resting on its spot. */
@@ -82,7 +80,7 @@ function testLamp(p: Pen, x: number, y: number, z: number, tier: number) {
   p.cyl(x, y, z + 0.11 + lights.length * 0.075, 0.042, 0.015, CASE);
 }
 
-export function deskLamp(p: Pen, x: number, y: number, z: number, color: string) {
+function deskLamp(p: Pen, x: number, y: number, z: number, color: string) {
   p.cyl(x, y, z, 0.075, 0.02, color);
   p.poly(null, [[x, y, z + 0.02], [x - 0.06, y - 0.04, z + 0.26], [x + 0.08, y + 0.08, z + 0.46]], color, { w: 1.6 });
   // Light, then the shade that makes it.
@@ -101,7 +99,7 @@ export interface StationLook {
   wall?: number;
 }
 
-export function station(s: Stage, x: number, y: number, eq: Gear, o: StationLook, z = 0, flip = false) {
+export function station(s: Stage, x: number, y: number, eq: Gear, o: StationLook, z = 0) {
   const { w } = o;
   const H = 0.76;
   const many = eq.monitor >= 3;
@@ -147,10 +145,8 @@ export function station(s: Stage, x: number, y: number, eq: Gear, o: StationLook
     },
     x,
     y,
-    { spot: 'desk', z, flip },
+    { spot: 'desk', z },
   );
-  const above: V3 = [w * 0.5, 0.2, many ? 0.96 + Math.min(0.92, (o.wall ?? 2.8) / (eq.monitor - 1)) * 1.16 : 1.36];
-  s.pins.desk = [x + above[flip ? 1 : 0], y + above[flip ? 0 : 1], z + above[2]];
-  const [cx, cy] = [w * 0.5 - 0.66, 0.96];
-  s.put(chair(o.chair), x + (flip ? cy : cx), y + (flip ? cx : cy), { spot: 'desk', z, flip });
+  s.pins.desk = [x + w * 0.5, y + 0.2, z + (many ? 0.96 + Math.min(0.92, (o.wall ?? 2.8) / (eq.monitor - 1)) * 1.16 : 1.36)];
+  s.put(chair(o.chair), x + w * 0.5 - 0.66, y + 0.96, { spot: 'desk', z });
 }
