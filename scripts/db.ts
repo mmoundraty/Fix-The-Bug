@@ -36,7 +36,8 @@ export async function startLocalDb(): Promise<void> {
   spawnSync(pg_ctl, ['-D', DATA, '-l', path.join(DATA, 'server.log'), '-o', `-p ${LOCAL_PG_PORT} -h 127.0.0.1`, '-W', 'start'], {
     stdio: 'ignore',
   });
-  for (let i = 0; i < 60; i++) {
+  // Usually a second. After a crash or a power cut it checks all its files first, which can take most of a minute.
+  for (let i = 0; i < 360; i++) {
     if (await canConnect()) return;
     await new Promise((r) => setTimeout(r, 250));
   }
