@@ -37,7 +37,7 @@ export function AtWork({ agent, job, lines }: { agent: Agent; job: Job; lines: n
 /** A finished patch the agent does not trust. */
 export function AskForReview({ agent }: { agent: Agent }) {
   return (
-    <button type="button" className={css.ask} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), openOverlay('team'))}>
+    <button type="button" className={css.ask} data-ask onClick={(e) => (e.stopPropagation(), openOverlay('team'))}>
       <AgentAvatar type={agent.type} seed={agent.seed} mood="review" size={36} />
       <span><b>{agent.name}</b> has a patch for this. Is it any good?</span>
       <Icon name="eye" size={16} />

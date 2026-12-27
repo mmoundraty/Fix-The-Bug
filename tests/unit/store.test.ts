@@ -194,6 +194,16 @@ describe('finding the way around', () => {
     }
   });
 
+  it('never picks a bug whose patch waits for a verdict, nor one an agent is on', async () => {
+    const { store, flow, state } = await twoJobs();
+    const contract = store.currentContract(state())!;
+    const [a, b, ...rest] = contract.bugs;
+    const job = (bugId: string, status: 'active' | 'review') => ({ bugId, status, contractId: contract.id }) as never;
+    store.useGame.setState((s) => ({ snap: { ...s.snap, jobs: [job(a!.id, 'review'), job(b!.id, 'active')] } }));
+    const picked = flow.nextBug(contract, { fileIndex: 0, index: -1 })!;
+    expect(rest.map((x) => x.index)).toContain(picked.index);
+  });
+
   it('lets go of a bug that an agent has finished in the meantime', async () => {
     const { store, table, first, state, pass } = await twoJobs();
     const bug = store.currentContract(state())!.bugs[0]!;

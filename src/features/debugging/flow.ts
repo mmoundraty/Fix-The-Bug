@@ -8,7 +8,8 @@ export const remaining = (contract: Contract) => contract.bugs.filter((b) => !is
 
 /** The most natural bug to do next: further down this file, then the rest of it, then other files. */
 export function nextBug(contract: Contract, from: { fileIndex: number; index: number }, includeBusy = false): Bug | null {
-  const busy = new Set(get().snap.jobs.filter((j) => j.status === 'active').map((j) => j.bugId));
+  // Also those with a patch waiting for a verdict: opening one would throw the patch away.
+  const busy = new Set(get().snap.jobs.map((j) => j.bugId));
   const files = contract.files.length;
   const distance = (b: Bug) => ((b.fileIndex - from.fileIndex + files) % files) * 1000 + (b.fileIndex === from.fileIndex && b.index < from.index ? 500 : 0) + b.index;
   const pool = remaining(contract).filter((b) => b.index !== from.index && (includeBusy || !busy.has(b.id)));

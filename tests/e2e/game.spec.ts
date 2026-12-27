@@ -225,6 +225,43 @@ test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page
   await expect.poll(running).toBe(true);
 });
 
+test('asking what is wrong with a patch does not throw it away', async ({ page, context }) => {
+  await stage(context, 'level=30', 'review=1');
+  const { jobs, contracts } = await snapshot(page);
+  const patch = jobs.find((j) => j.status === 'review')!;
+  const desk = contracts.filter((c) => c.status === 'active');
+  const contract = desk.find((c) => c.id === patch.contractId)!;
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Open contracts' }).getByRole('button').nth(desk.indexOf(contract)).click();
+  await page.getByLabel('Project').getByRole('listitem').getByRole('button').nth(contract.bugs.find((b) => b.id === patch.bugId)!.fileIndex).click();
+  await page.getByRole('button', { name: /Is it any good/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Team' })).toBeVisible();
+  expect((await snapshot(page)).jobs).toContainEqual(expect.objectContaining({ id: patch.id, status: 'review' }));
+});
+
+test.describe('by touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('a finger that scrolls over broken code leaves it alone, and one that taps picks it up', async ({ page, context }) => {
+    await stage(context, 'level=12', 'agents=0');
+    await retell(page, (snap) => snap.contracts.forEach((c) => c.bugs.forEach((b) => (b.type = 'infinite_loop'))));
+    await page.goto('/');
+    const open = page.locator('[data-bug][data-state="open"]');
+    const other = page.locator('[data-bug][data-state="dirty"]').first();
+    await expect(open).toHaveCount(1);
+    const files = page.getByLabel('Project').getByRole('listitem').getByRole('button');
+    for (let i = 0; !(await other.count()); i++) await files.nth(i).tap();
+    await page.waitForTimeout(700);
+    const mine = await open.getAttribute('data-bug');
+    await other.scrollIntoViewIfNeeded();
+    const place = (await other.boundingBox())!;
+    const swipe = { x: place.x + 120, y: place.y + place.height / 2, yDistance: 160, speed: 600, gestureSourceType: 'touch' } as const;
+    await (await context.newCDPSession(page)).send('Input.synthesizeScrollGesture', swipe);
+    await expect(open).toHaveAttribute('data-bug', mine!);
+    await other.tap();
+    await expect(open).not.toHaveAttribute('data-bug', mine!);
+  });
+});
+
 test('two tabs share one company', async ({ context }) => {
   await stage(context, 'level=12');
   const [a, b] = [await context.newPage(), await context.newPage()];
