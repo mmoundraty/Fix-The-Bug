@@ -219,6 +219,22 @@ describe('the calendar', () => {
     expect(asked(START)).toContain('daily_4');
     expect(asked(friday)).not.toContain('daily_4');
   });
+  it('nor more than are left once the one of today is delivered', () => {
+    const thursday = START + 3 * 86_400_000;
+    const asked = (delivered: boolean) =>
+      Array.from({ length: 60 }, (_, seed) => {
+        const t = new Table(seed);
+        t.now = t.world.player.settledAt = thursday;
+        t.promote(9);
+        const daily = t.world.contracts.find((c) => c.kind === 'daily')!;
+        if (delivered) t.do({ type: 'accept', contractId: daily.id }), t.finish(daily.id);
+        t.world.player.level = 10;
+        t.do({ type: 'sync' });
+        return t.world.challenges.map((c) => c.key);
+      }).flat();
+    expect(asked(false)).toContain('daily_4');
+    expect(asked(true)).not.toContain('daily_4');
+  });
   it('no daily contract promises hidden bugs that it does not have', () => {
     for (let day = 0; day < 60; day++) {
       const t = new Table(1);
