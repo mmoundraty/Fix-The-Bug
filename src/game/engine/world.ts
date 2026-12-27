@@ -182,7 +182,8 @@ export function fillBoard(world: World, ctx: Ctx, prefer?: ContractKey): void {
       world.player.dailyKey = today;
       const rng = createRng(hashSeed(today, 'daily'));
       const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, 3))]!;
-      const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level && m !== 'golden');
+      // Dailies hide nothing, so they cannot be undocumented.
+      const twists = MODIFIER_KEYS.filter((m) => MODIFIERS[m].level <= level && m !== 'golden' && m !== 'undocumented');
       const modifier = twists.length ? twists[int(rng, 0, twists.length - 1)]! : null;
       world.contracts.push(buildContract(world, ctx, rng, { key, kind: 'daily', slot: DAILY_SLOT, modifier, periodKey: today }));
     }

@@ -12,7 +12,7 @@ import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
 import { type AgentType, agentXpToNext } from '@/game/config/agents';
 import { type Agent, type Bug, type Contract, type GameEvent, GameError } from '@/game/types';
-import { Table } from './helpers';
+import { START, Table } from './helpers';
 
 const code = (fn: () => unknown) => {
   try {
@@ -191,6 +191,14 @@ describe('contracts', () => {
 });
 
 describe('the calendar', () => {
+  it('no daily contract promises hidden bugs that it does not have', () => {
+    for (let day = 0; day < 60; day++) {
+      const t = new Table(1);
+      t.now = START + day * 86_400_000;
+      const daily = t.promote(30).world.contracts.find((c) => c.kind === 'daily')!;
+      expect(daily.modifier).not.toBe('undocumented');
+    }
+  });
   it('a clock that is set back over midnight does not bring yesterday back', () => {
     const t = new Table(3);
     t.now = Date.UTC(2026, 0, 11, 23, 30); // a Sunday
