@@ -387,6 +387,8 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
 
 /** Catches the world up, runs one command and lets the agents react. Throws GameError if refused. */
 export function execute(world: World, ctx: Ctx, command: Command): GameEvent[] {
+  // Sent by a page that is closing. Catching up here would hand the report about the time away to nobody.
+  if (command.type === 'session') return [];
   const events: GameEvent[] = [];
   const emit: Emit = (event) => events.push(event);
   const wasAway = ctx.now - world.player.settledAt >= ECONOMY.offlineAfterMs;

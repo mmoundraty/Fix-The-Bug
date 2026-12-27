@@ -438,6 +438,13 @@ describe('agents', () => {
     // Two hours at half speed are one hour for the company.
     for (const c of taken) expect(t.now - c.acceptedAt!).toBeLessThanOrEqual(3_600_000);
   });
+  it('closing the page does not use up the report', () => {
+    const t = team();
+    for (const type of ['senior', 'tester', 'orchestrator'] as const) hire(t, type);
+    t.wait(3 * 3_600_000);
+    expect(t.do({ type: 'session', seconds: 60 })).toEqual([]);
+    expect(t.wait(60_000).do({ type: 'sync' }).some((e) => e.type === 'away')).toBe(true);
+  });
   it('lucky ones, and repairs of a regression, never cause another, whoever approves the patch', () => {
     for (const quirk of ['lucky', 'frugal'] as const) {
       const t = team();
