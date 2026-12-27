@@ -133,7 +133,7 @@ export function checkAchievements(world: World, ctx: Ctx, emit: Emit): void {
 export function refreshChallenges(world: World, ctx: Ctx): void {
   if (world.player.level < FEATURES.weekly) return;
   const week = weekKey(ctx.now);
-  if (world.challenges[0]?.periodKey === week) return;
+  if ((world.challenges[0]?.periodKey ?? '') >= week) return;
   const possible = CHALLENGE_KEYS.filter((key) => {
     const { metric } = CHALLENGES[key];
     if (metric === 'agentFixes') return world.agents.length > 0;

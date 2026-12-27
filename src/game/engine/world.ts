@@ -176,8 +176,9 @@ export function fillBoard(world: World, ctx: Ctx, prefer?: ContractKey): void {
   }
   if (level >= FEATURES.daily) {
     const today = dayKey(ctx.now);
-    for (const stale of offers(world).filter((c) => c.kind === 'daily' && c.periodKey !== today)) world.contracts.splice(world.contracts.indexOf(stale), 1);
-    if (world.player.dailyKey !== today) {
+    // "Before", not "other than": a clock that is set back over midnight must not deal yesterday's again.
+    for (const stale of offers(world).filter((c) => c.kind === 'daily' && c.periodKey! < today)) world.contracts.splice(world.contracts.indexOf(stale), 1);
+    if ((world.player.dailyKey ?? '') < today) {
       world.player.dailyKey = today;
       const rng = createRng(hashSeed(today, 'daily'));
       const key = unlocked[Math.max(0, unlocked.length - int(rng, 1, 3))]!;

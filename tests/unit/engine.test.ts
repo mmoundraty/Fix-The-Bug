@@ -190,6 +190,27 @@ describe('contracts', () => {
   });
 });
 
+describe('the calendar', () => {
+  it('a clock that is set back over midnight does not bring yesterday back', () => {
+    const t = new Table(3);
+    t.now = Date.UTC(2026, 0, 11, 23, 30); // a Sunday
+    t.promote(12);
+    const daily = () => t.world.contracts.find((c) => c.kind === 'daily');
+    const first = daily()!;
+    t.do({ type: 'accept', contractId: first.id });
+    t.finish(first.id);
+    expect(daily()).toBeUndefined();
+    t.now = Date.UTC(2026, 0, 12, 0, 0, 0, 400);
+    t.do({ type: 'sync' });
+    const [today, challenges] = [daily()!, t.world.challenges];
+    expect(today.periodKey).toBe('2026-01-12');
+    t.now = Date.UTC(2026, 0, 11, 23, 59, 59, 900);
+    t.do({ type: 'sync' });
+    expect(daily()).toEqual(today);
+    expect(t.world.challenges).toEqual(challenges);
+  });
+});
+
 describe('equipment and experience', () => {
   it('the tool that repairs a second bug reaches those the player forgot on the bench', () => {
     const t = new Table(3).promote(60);
