@@ -81,7 +81,7 @@ function Offer({ contract, taken, disabled, onAccept }: { contract: Contract; ta
       {(contract.kind === 'daily' || twist) && (
         <p className={css.ribbon}>{contract.kind === 'daily' ? 'Today only' : twist!.name}{twist && <small>{twist.text}</small>}</p>
       )}
-      <div className={css.photo}><AppPreview app={contract.key} client={contract.client} health={0.08} seed={contract.seed} live={false} className="block w-full" /></div>
+      <div className={css.photo}><AppPreview app={contract.key} client={contract.client} health={ECONOMY.baseHealth} seed={contract.seed} live={false} className="block w-full" /></div>
       <h2 className="hud">{info.name}</h2>
       <p className={css.client}>{info.client}</p>
       <p className={css.quote}>{info.brief}</p>

@@ -50,7 +50,7 @@ function BeforeAfter({ contract }: { contract: Contract }) {
     >
       <AppPreview app={contract.key} client={contract.client} health={1} seed={contract.seed} className="block w-full" />
       <div className={css.broken} style={{ clipPath: `inset(0 ${(1 - split) * 100}% 0 0)` }}>
-        <AppPreview app={contract.key} client={contract.client} health={0.08} seed={contract.seed} live={false} className="block w-full" />
+        <AppPreview app={contract.key} client={contract.client} health={ECONOMY.baseHealth} seed={contract.seed} live={false} className="block w-full" />
       </div>
       <input
         type="range" min={2} max={98} value={Math.round(split * 100)} aria-label="Compare before and after"

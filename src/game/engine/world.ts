@@ -35,8 +35,6 @@ export const isHeld = (b: Pick<Bug, 'claimedAt'>, at: number) => b.claimedAt !==
 export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.takenAt + ECONOMY.claimMs);
 export const hasHidden = (c: Contract) => c.bugs.some((b) => b.status === 'hidden');
 
-/** Untouched projects still show a little life, so the meter always has somewhere to climb from. */
-const BASE_HEALTH = 0.08;
 /** Works on snapshots too: hidden bugs are missing from the list there but counted in `effort`. */
 export function contractHealth(contract: Pick<Contract, 'effort' | 'bugs'>): number {
   let total = contract.effort;
@@ -46,7 +44,7 @@ export function contractHealth(contract: Pick<Contract, 'effort' | 'bugs'>): num
     if (b.regression) total += value;
     if (b.status === 'fixed') fixed += value;
   }
-  return total === 0 ? 1 : Math.min(1, BASE_HEALTH + (1 - BASE_HEALTH) * (fixed / total));
+  return total === 0 ? 1 : Math.min(1, ECONOMY.baseHealth + (1 - ECONOMY.baseHealth) * (fixed / total));
 }
 
 /** Someone who does not already have a card on the board or a project on the desk. */

@@ -55,6 +55,8 @@ export const ECONOMY = {
   claimMs: 180_000,
   /** Gaps longer than this count as time away. */
   offlineAfterMs: 5 * 60_000,
+  /** Untouched projects still show a little life, so the meter always has somewhere to climb from. */
+  baseHealth: 0.08,
   /** Most agent events simulated in one catch-up. Beyond it the rest of the night is extrapolated. */
   maxCatchUpEvents: 5_000,
 
