@@ -49,8 +49,8 @@ async function supabase() {
     },
   });
 }
-const mirror = (authId: string, email: string | null, isGuest: boolean) =>
-  db.user.upsert({ where: { authId }, create: { authId, email, isGuest }, update: { email, isGuest } });
+/** Our row for a Supabase user. The address stays there: it can move to another user, and a copy here would lock that one out. */
+const mirror = (authId: string, isGuest: boolean) => db.user.upsert({ where: { authId }, create: { authId, isGuest }, update: { isGuest } });
 const authFailed = (message: string): never => {
   throw new GameError('not_allowed', message);
 };
@@ -114,10 +114,11 @@ export async function currentAccount(): Promise<Account | null> {
     const { data, error } = await (await supabase()).auth.getClaims();
     passTrouble(error);
     if (!data) return null;
-    const { sub, email, is_anonymous } = data.claims;
-    const user = (await db.user.findUnique({ where: { authId: sub } })) ?? (await mirror(sub, email || null, Boolean(is_anonymous)));
-    if (user.isGuest !== Boolean(is_anonymous) || user.email !== (email || null)) await mirror(sub, email || null, Boolean(is_anonymous));
-    return { userId: user.id, email: email || null, isGuest: Boolean(is_anonymous) };
+    const { sub, email } = data.claims;
+    const isGuest = Boolean(data.claims.is_anonymous);
+    let user = await db.user.findUnique({ where: { authId: sub } });
+    if (user?.isGuest !== isGuest) user = await mirror(sub, isGuest);
+    return { userId: user.id, email: email || null, isGuest };
   }
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
@@ -133,7 +134,7 @@ export async function startGuest(): Promise<void> {
     const { data, error } = await (await supabase()).auth.signInAnonymously();
     passTrouble(error);
     if (error || !data.user) return authFailed('Could not start a game right now.');
-    await mirror(data.user.id, null, true);
+    await mirror(data.user.id, true);
     return;
   }
   const user = await db.user.create({ data: {} });
@@ -154,7 +155,7 @@ export async function signUp(email: string, password: string): Promise<{ confirm
     passTrouble(error);
     if (error || !data.user) return authFailed('That email could not be used. Try signing in instead.');
     const confirmed = Boolean(data.user.email_confirmed_at);
-    await mirror(data.user.id, confirmed ? email : null, !confirmed);
+    await mirror(data.user.id, !confirmed);
     return { confirmEmail: !confirmed };
   }
   const refuseTaken = async () => {
@@ -181,7 +182,7 @@ export async function signIn(email: string, password: string): Promise<void> {
     const { data, error } = await (await supabase()).auth.signInWithPassword({ email, password });
     passTrouble(error);
     if (error) return authFailed('Wrong email or password.');
-    await mirror(data.user.id, email, false);
+    await mirror(data.user.id, false);
     return;
   }
   const user = await db.user.findUnique({ where: { email } });

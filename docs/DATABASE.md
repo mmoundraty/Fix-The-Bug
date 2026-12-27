@@ -3,7 +3,8 @@
 PostgreSQL through Prisma 7. Schema with comments: `prisma/schema.prisma`. Migrations: `prisma/migrations`. Seed: `prisma/seed.ts`
 (copies the definition tables from the config, safe to repeat).
 
-- `User`, `Session`, `RateLimit`: accounts. Sessions store a hash of the token.
+- `User`, `Session`, `RateLimit`: accounts. Sessions store a hash of the token and are renewed while somebody plays. With
+  Supabase Auth, `User` holds its id only (`authId`); the email address and the password stay there.
 - `PlayerProfile` is the root of everything a player owns and the row that is locked. `PlayerProgression`, `PlayerWallet`,
   `PlayerSettings`, `TutorialProgress` are one-to-one with it.
 - `PlayerContract` → `ProjectFile`, `BugInstance` → `BugRepair`.

@@ -81,6 +81,16 @@ it('a guest whose session is really gone can start again', async () => {
   expect(await currentAccount()).toMatchObject({ isGuest: true });
 });
 
+it('an address that moved to another account locks nobody out', async () => {
+  const email = `${randomUUID()}@example.com`;
+  await startGuest();
+  await signUp(email, 'correct horse');
+  // The first account is deleted in Supabase, then the same person signs up again.
+  who = { id: randomUUID(), email, guest: false };
+  await signIn(email, 'correct horse');
+  expect(await currentAccount()).toMatchObject({ email, isGuest: false });
+});
+
 it('a form says when the service wants a break, instead of asking again and again', async () => {
   const slowDown = () => reply(429, { code: 'over_request_rate_limit', message: 'Request rate limit reached' });
   Object.assign(service, { signup: slowDown, token: slowDown });
