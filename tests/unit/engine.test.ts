@@ -8,6 +8,7 @@ import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
+import { type AgentType, agentXpToNext } from '@/game/config/agents';
 import { GameError } from '@/game/types';
 import { Table } from './helpers';
 
@@ -223,7 +224,7 @@ describe('agents', () => {
     for (let i = 0; i < 2; i++) t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });
     return t;
   };
-  const hire = (t: Table, agentType: Parameters<typeof t.do>[0] extends infer C ? (C extends { type: 'hire'; agentType: infer A } ? A : never) : never) => {
+  const hire = (t: Table, agentType: AgentType) => {
     const agentId = t.uuid();
     t.do({ type: 'hire', agentType, agentId });
     return agentId;
@@ -338,6 +339,40 @@ describe('agents', () => {
     };
     expect(earned(2)).toBeGreaterThan(0);
     expect(earned(200)).toBe(earned(2)); // default night shift covers two hours
+  });
+  it('a night too long to play out is paid at the average rate, down to the last counter', () => {
+    const limits = ECONOMY as { maxCatchUpEvents: number };
+    const usual = limits.maxCatchUpEvents;
+    const night = (limit: number) => {
+      const t = team();
+      t.world.equipment.night_ops = 4;
+      t.world.player.autoApprove = true;
+      for (const type of ['senior', 'senior', 'performance', 'tester', 'orchestrator'] as const) hire(t, type);
+      for (const a of t.world.agents) a.tiers = { speed: 10, accuracy: 0, context: 4, efficiency: 6, multitask: 2 }; // quick enough for the time bonus, careless enough for trouble
+      const before = structuredClone(t.world.player);
+      const learned = () => t.world.agents.reduce((sum, a) => sum + a.xp + Array.from({ length: a.level - 1 }, (_, i) => agentXpToNext(i + 1)).reduce((x, y) => x + y, 0), 0);
+      limits.maxCatchUpEvents = limit;
+      const [away] = t.wait(14 * 3_600_000).do({ type: 'sync' }).filter((e) => e.type === 'away');
+      limits.maxCatchUpEvents = usual;
+      const { player, agents } = t.world;
+      const { stats } = player;
+      const gained = {
+        reputation: player.reputation - before.reputation, training: learned(), money: player.money - before.money,
+        contracts: stats.contracts, fixes: stats.agentFixes, tokens: stats.tokensSpent - before.stats.tokensSpent, onTime: stats.parBeaten, regressions: stats.regressions,
+        fixed: agents.reduce((sum, a) => sum + a.fixed, 0), failed: agents.reduce((sum, a) => sum + a.failed, 0),
+      };
+      if (away?.type !== 'away') throw new Error('no report');
+      expect(away.report).toMatchObject({ contracts: gained.contracts, fixed: gained.fixes });
+      // Jobs that start the moment the player is back are not part of the night.
+      const now = t.world.jobs.filter((j) => j.startedAt === t.now).reduce((sum, j) => sum + j.tokens, 0);
+      expect(away.report.tokens).toBeCloseTo(gained.tokens - now, 5);
+      return gained;
+    };
+    const [short, whole] = [night(1000), night(Infinity)];
+    for (const key of Object.keys(whole) as (keyof typeof whole)[]) {
+      expect(short[key] / whole[key], key).toBeGreaterThan(0.5);
+      expect(short[key] / whole[key], key).toBeLessThan(2);
+    }
   });
   it('trouble is bounded: every contract still gets finished', () => {
     for (let seed = 1; seed <= 6; seed++) {

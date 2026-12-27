@@ -138,14 +138,22 @@ export function startJob(world: World, ctx: Ctx, agent: Agent, power: AgentPower
   return job;
 }
 
-function gainAgentXp(agent: Agent, effort: number, emit: Emit): void {
+const gainAgentXp = (agent: Agent, effort: number, emit: Emit) => train(agent, effort * (agent.quirk === 'bookworm' ? 1.3 : 1), emit);
+function train(agent: Agent, xp: number, emit: Emit): void {
   if (agent.level >= AGENT_MAX_LEVEL) return;
-  agent.xp += effort * (agent.quirk === 'bookworm' ? 1.3 : 1);
+  agent.xp += xp;
   while (agent.level < AGENT_MAX_LEVEL && agent.xp >= agentXpToNext(agent.level)) {
     agent.xp -= agentXpToNext(agent.level);
     agent.level++;
     emit({ type: 'agent_level', agentId: agent.id, level: agent.level });
   }
+}
+
+/** Everything an agent has learned so far, in XP. */
+function training(agent: Agent): number {
+  let xp = agent.xp;
+  for (let level = 1; level < agent.level; level++) xp += agentXpToNext(level);
+  return xp;
 }
 
 /** An agent's patch went in but broke something else: a small new bug in the same file. */
@@ -342,15 +350,15 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
   const worked = Math.min(gap, EFFECTS.offlineHours[world.equipment.night_ops]! * 3_600_000);
   const rate = EFFECTS.offlineRate[world.equipment.night_ops]!;
   const until = from + worked * rate;
-  const spentBefore = player.stats.tokensSpent;
+  const before = { ...player.stats, reputation: player.reputation };
   const report: AwayReport = { awayMs: gap, workedMs: worked, rate, fixed: 0, contracts: 0, money: 0, xp: 0, tokens: 0, levels: 0, troubles: 0, agents: [] };
-  const rows = new Map(world.agents.map((a) => [a.id, { id: a.id, fixed: 0, trouble: 0 }]));
+  const crew = new Map(world.agents.map((agent) => [agent.id, { agent, row: { id: agent.id, fixed: 0, trouble: 0 }, training: training(agent), failed: agent.failed }]));
   const tally = (event: GameEvent) => {
     if (event.type === 'level_up') report.levels++;
     if (event.type === 'repaired') {
       report.fixed++;
-      const row = rows.get(event.by);
-      if (row) row.fixed++;
+      const member = crew.get(event.by);
+      if (member) member.row.fixed++;
     }
     if (event.type === 'delivered') report.contracts++;
     if (event.type === 'repaired' || event.type === 'delivered') {
@@ -359,29 +367,28 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
     }
     if (event.type === 'agent_trouble') {
       report.troubles++;
-      const row = rows.get(event.agentId);
-      if (row) row.trouble++;
+      const member = crew.get(event.agentId);
+      if (member) member.row.trouble++;
     }
   };
   const reached = advance(world, ctx, from, until, true, tally);
-  report.tokens = player.stats.tokensSpent - spentBefore;
+  report.tokens = player.stats.tokensSpent - before.tokensSpent;
   if (reached < until) {
-    // A huge team on a long night: pay the rest at the average rate instead of simulating every job.
+    // A huge team on a long night: the rest goes at the average rate instead of simulating every job.
+    // Whatever a job or a delivery changes has to be listed here.
     const more = (until - reached) / (reached - from);
     const scale = (n: number) => Math.round(n * more);
     report.money += earn(world, report.money * more);
     report.xp += addXp(world, ctx, report.xp * more, tally);
-    const fixes = scale(report.fixed);
-    const contracts = scale(report.contracts);
-    count(world, 'agentFixes', fixes);
-    count(world, 'contracts', contracts);
-    report.fixed += fixes;
-    report.contracts += contracts;
-    report.tokens += scale(report.tokens);
-    for (const row of rows.values()) {
-      const agent = world.agents.find((a) => a.id === row.id)!;
+    player.reputation += scale(player.reputation - before.reputation);
+    for (const stat of ['agentFixes', 'contracts', 'parBeaten', 'regressions', 'tokensSpent'] as const) count(world, stat, scale(player.stats[stat] - before[stat]));
+    for (const key of ['fixed', 'contracts', 'troubles', 'tokens'] as const) report[key] += scale(report[key]);
+    for (const { agent, row, ...was } of crew.values()) {
+      train(agent, (training(agent) - was.training) * more, tally);
+      agent.failed += scale(agent.failed - was.failed);
       agent.fixed += scale(row.fixed);
       row.fixed += scale(row.fixed);
+      row.trouble += scale(row.trouble);
     }
     for (const job of world.jobs) (job.startedAt += until - reached), (job.endsAt += until - reached);
   }
@@ -391,7 +398,7 @@ function comeBack(world: World, ctx: Ctx, gap: number, emit: Emit): void {
   for (const job of world.jobs) (job.startedAt += shift), (job.endsAt += shift);
   player.tokens = Math.min(tokenCap(world), player.tokens + (shift / 60_000) * EFFECTS.tokensPerMinute[world.equipment.server]!);
   player.combo = 0;
-  report.agents = [...rows.values()].filter((a) => a.fixed || a.trouble);
+  report.agents = [...crew.values()].map((m) => m.row).filter((a) => a.fixed || a.trouble);
   if (world.agents.length) emit({ type: 'away', report });
 }
 
