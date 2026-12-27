@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@/game/engine/schema';
 import { specFor } from '@/game/engine/project';
 import { puzzleFor } from '@/game/puzzles';
@@ -9,8 +10,15 @@ import { agentHistory, runCommand } from '@/server/game';
 
 afterAll(() => db.$disconnect());
 
+// Commands take turns between three servers, so nothing but the database can keep them apart.
+const servers = [runCommand];
+while (servers.length < 3) {
+  vi.resetModules();
+  servers.push((await import('@/server/game')).runCommand);
+}
+let turn = 0;
 const newUser = async () => (await db.user.create({ data: {} })).id;
-const send = async (userId: string, command: Command) => runCommand(userId, command);
+const send = async (userId: string, command: Command) => servers[turn++ % servers.length]!(userId, command);
 const sync = async (userId: string) => (await send(userId, { type: 'sync' })).snapshot;
 const times = <T>(n: number, fn: (i: number) => Promise<T>) => Promise.allSettled(Array.from({ length: n }, (_, i) => fn(i)));
 const accepted = (results: PromiseSettledResult<unknown>[]) => results.filter((r) => r.status === 'fulfilled').length;
@@ -69,6 +77,23 @@ describe('one player, many requests at once', () => {
     const after = await sync(userId);
     expect(after.player.stats.contracts).toBe(1);
     expect(after.player.money).toBeGreaterThan(beforeDelivery.player.money);
+  });
+
+  it('keeps nobody else waiting', async () => {
+    const [busy, other] = [await newUser(), await newUser()];
+    await sync(busy);
+    await sync(other);
+    // Somebody holds the busy player's row, so all their commands have to wait.
+    const holder = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM "PlayerProfile" WHERE "userId" = $1 FOR UPDATE', [busy]);
+    const waiting = times(30, () => sync(busy));
+    const answer = await Promise.race([sync(other).then(() => 'answered'), new Promise((r) => setTimeout(r, 3000, 'stuck'))]);
+    await holder.query('ROLLBACK');
+    await holder.end();
+    expect(answer).toBe('answered');
+    expect(accepted(await waiting)).toBe(30);
   });
 
   it('never overspends when purchases race', async () => {

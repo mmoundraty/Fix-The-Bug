@@ -39,7 +39,18 @@ async function ensurePlayer(userId: string): Promise<void> {
   }
 }
 
-export async function runCommand(userId: string, command: Command): Promise<CommandResult> {
+/** Whoever sends a lot at once queues here, one line per player, and not on the few connections everybody shares. */
+const lines = new Map<string, Promise<unknown>>();
+export function runCommand(userId: string, command: Command): Promise<CommandResult> {
+  const run = () => transact(userId, command);
+  const turn = (lines.get(userId) ?? Promise.resolve()).then(run, run);
+  lines.set(userId, turn);
+  const leave = () => void (lines.get(userId) === turn && lines.delete(userId));
+  turn.then(leave, leave);
+  return turn;
+}
+
+async function transact(userId: string, command: Command): Promise<CommandResult> {
   await ensurePlayer(userId);
   return db.$transaction(
     async (tx) => {
