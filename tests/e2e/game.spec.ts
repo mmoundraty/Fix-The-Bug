@@ -281,6 +281,25 @@ test('asking what is wrong with a patch does not throw it away', async ({ page, 
   expect((await snapshot(page)).jobs).toContainEqual(expect.objectContaining({ id: patch.id, status: 'review' }));
 });
 
+test('a double click on the board counts once', async ({ page, context }) => {
+  await stage(context, 'level=8', 'agents=0');
+  await page.goto('/');
+  const desk = async () => (await snapshot(page)).contracts.filter((c) => c.status === 'active').length;
+  const before = await desk();
+  await page.locator('[data-nav="contracts"]:visible').click();
+  await page.getByRole('button', { name: 'Drop' }).first().dblclick();
+  await page.waitForTimeout(500);
+  expect(await desk()).toBe(before);
+  await page.getByRole('button', { name: /^Lose/ }).click();
+  await expect.poll(desk).toBe(before - 1);
+
+  let rerolls = 0;
+  page.on('request', (r) => void (r.postData()?.includes('"reroll"') && rerolls++));
+  await page.getByRole('button', { name: 'New offers' }).dblclick();
+  await page.waitForTimeout(500);
+  expect(rerolls).toBe(1);
+});
+
 test.describe('by touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('a finger that scrolls over broken code leaves it alone, and one that taps picks it up', async ({ page, context }) => {

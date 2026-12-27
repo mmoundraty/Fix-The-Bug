@@ -9,6 +9,7 @@ import { contractSlots } from '@/game/engine/world';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money, plural } from '@/lib/format';
+import { sleep } from '@/lib/sleep';
 import { activeContracts, openContract, openOverlay, send, serverNow, shownHealth, useGame } from '@/stores/game';
 import css from './board.module.css';
 import { AppPreview } from './preview';
@@ -70,8 +71,9 @@ function Offer({ contract, disabled }: { contract: Contract; disabled: boolean }
     if (taken) return;
     setTaken(true);
     audio.sfx('stamp');
-    const [result] = await Promise.all([send({ type: 'accept', contractId: contract.id }), new Promise((r) => setTimeout(r, 420))]);
-    if (result) openContract(contract.id);
+    // The answer takes this card off the board, so the stamp comes first.
+    await sleep(420);
+    if (await send({ type: 'accept', contractId: contract.id })) openContract(contract.id);
     else setTaken(false);
   };
   return (
@@ -108,6 +110,7 @@ function Reroll() {
   const at = useGame((s) => s.snap.player.rerolledAt);
   const hidden = useGame((s) => s.snap.player.stats.contracts < 2);
   const [, tick] = useState(0);
+  const [busy, setBusy] = useState(false);
   const wait = at === null ? 0 : at + ECONOMY.rerollCooldownMs - serverNow();
   useEffect(() => {
     if (wait <= 0) return;
@@ -115,14 +118,20 @@ function Reroll() {
     return () => clearTimeout(t);
   });
   if (hidden) return null;
+  const reroll = async () => {
+    setBusy(true);
+    audio.sfx('press');
+    await send({ type: 'reroll' });
+    setBusy(false);
+  };
   return (
-    <button type="button" className="keycap keycap-dark keycap-sm ml-auto" disabled={wait > 0} onClick={() => (audio.sfx('press'), void send({ type: 'reroll' }))}>
+    <button type="button" className="keycap keycap-dark keycap-sm ml-auto" disabled={busy || wait > 0} onClick={reroll}>
       <Icon name="reset" size={16} />{wait > 0 ? duration(wait) : 'New offers'}
     </button>
   );
 }
 
-/** Walking away needs a second press. */
+/** Walking away needs a second press. A double click is still the first. */
 function Abandon({ contract }: { contract: Contract }) {
   const [sure, setSure] = useState(false);
   useEffect(() => {
@@ -131,7 +140,7 @@ function Abandon({ contract }: { contract: Contract }) {
     return () => clearTimeout(t);
   }, [sure]);
   return (
-    <button type="button" className={`keycap keycap-sm ${sure ? 'keycap-err' : 'keycap-dark'}`} onClick={() => (sure ? void send({ type: 'abandon', contractId: contract.id }) : setSure(true))}>
+    <button type="button" className={`keycap keycap-sm ${sure ? 'keycap-err' : 'keycap-dark'}`} onClick={(e) => (sure && e.detail < 2 ? void send({ type: 'abandon', contractId: contract.id }) : setSure(true))}>
       {sure ? `Lose ${ECONOMY.abandonRepLoss} rep?` : 'Drop'}
     </button>
   );

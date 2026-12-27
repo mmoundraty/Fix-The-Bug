@@ -4,6 +4,7 @@ import { BUGS } from '@/game/config/bugs';
 import { contractInfo } from '@/game/engine/project';
 import type { Job } from '@/game/types';
 import { audio } from '@/lib/audio';
+import { sleep } from '@/lib/sleep';
 import { send, useGame } from '@/stores/game';
 import { TokenSpan } from '../debugging/code-lines';
 import { tokenize } from '@/game/code/tokenize';
@@ -34,8 +35,9 @@ function Patch({ job }: { job: Job }) {
     if (verdict) return;
     setVerdict(approve ? 'approve' : 'reject');
     audio.sfx('stamp', { pitch: approve ? 0 : -4 });
-    const [done] = await Promise.all([send({ type: 'review', jobId: job.id, approve }), new Promise((r) => setTimeout(r, 380))]);
-    if (!done) setVerdict(null);
+    // The answer takes this patch off the pile, so the stamp comes first.
+    await sleep(380);
+    if (!(await send({ type: 'review', jobId: job.id, approve }))) setVerdict(null);
   };
   return (
     <article className={css.patch} data-verdict={verdict ?? undefined}>
