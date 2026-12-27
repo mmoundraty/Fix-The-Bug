@@ -10,7 +10,7 @@ moves every price with it. XP per level works the same way (`PACE` in `levels.ts
 - Agents earn by volume. Hands earn more per bug, speed up running agents and refund tokens.
 - Agent repairs give a fifth of the XP, so automation cannot race through the levels alone.
 - Old contracts pay 12% less per tier, tokens cap agent throughput, desks cap the team.
-- Training costs grow about threefold per step.
+- Each step of training costs 1.75 to 2.4 times the one before, a second pair of hands 6 times.
 
 ## Simulation (`npm run sim`, real engine, 26 December 2026)
 
@@ -19,19 +19,19 @@ Simulated players, not people. *Active* plays 2.5 h a day, *automation* 1 h in f
 | After | Active | Automation | Casual |
 |---|---|---|---|
 | 5 min | level 4, $1.08K | 4, $867 | 4, $801 |
-| 15 min | 6, $5.34K | 6, $3.28K | 6, $4.48K |
-| 30 min | 9, $22.1K | 7, $9.46K | 8, $15.8K |
-| 1 h | 13, $102K | 10, $38.5K | 12, $63.0K |
-| 3 h | 13, $102K | 10, $38.5K | 12, $63.0K |
-| 10 h | 16, $322K | 13, $85.5K | 12, $63.0K |
-| 24 h | 23, $1.84M | 15, $198K | 13, $109K |
-| 7 days | 49, $300M | 28, $7.13M | 20, $728K |
-| 30 days | 100, $157B | 68, $4.65B | 34, $24.0M |
+| 15 min | 6, $5.37K | 6, $3.28K | 6, $4.32K |
+| 30 min | 8, $15.2K | 8, $10.5K | 8, $13.3K |
+| 1 h | 12, $91.0K | 11, $42.0K | 11, $61.7K |
+| 3 h | 12, $91.0K | 11, $42.0K | 11, $61.7K |
+| 10 h | 16, $293K | 13, $97.5K | 11, $61.7K |
+| 24 h | 23, $1.92M | 15, $203K | 13, $108K |
+| 7 days | 48, $291M | 28, $7.88M | 20, $731K |
+| 30 days | 100, $136B | 69, $4.78B | 34, $22.6M |
 
 Times are by the calendar, so 3 h equals 1 h: the first session is over and only a few agents worked on. Money is earned in total.
 
-- **Share earned by hand** (active): 84% at level 5, 47% at 40, 14% at 60, 4% at 90.
-- **Longest play without buying anything:** 44 minutes for automation and casual; 363 minutes for active, at level 86, saving for the last things in the game.
+- **Share earned by hand** (active): 84% at level 5, 44% at 40, 17% at 60, 6% at 90.
+- **Longest play without buying anything:** 36 minutes for automation, 41 for casual; 432 minutes for active, at level 86, saving for the last things in the game.
 - The numbers grow large on purpose, as in every incremental game. Prices grow with them.
 
 Two problems this found, now fixed: a two-week standstill around level 40 because early hires filled every desk (agents can

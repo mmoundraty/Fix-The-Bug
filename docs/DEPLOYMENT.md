@@ -27,6 +27,7 @@ Back up, run `npm run db:deploy`, then release the new build. Migrations so far 
 - [ ] The proxy replaces the `X-Forwarded-For` header that visitors send. The limits on signing in count per address in it
 - [ ] `/lab/minigames` answers 404, `/api/health` answers ok
 - [ ] A new visitor can finish the first contract, reload and still have it
+- [ ] Changed recordings in `public/audio` have new file names. Browsers keep them for a year
 - [ ] Sign-up, sign-out and sign-in work on the real domain
 - [ ] Sound was listened to on speakers and on a phone
 - [ ] Database backups are on

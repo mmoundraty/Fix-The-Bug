@@ -8,7 +8,8 @@ and the plan is recomputed when needed. Every bug's puzzle is generated together
 across products and levels and solve every puzzle in them, so an unsolvable contract cannot be produced without a test failing.
 
 **Twists:** legacy (more corruption), infested (more insects), undocumented (more hidden bugs), rush (bigger time bonus),
-golden client (rare, 2.5x pay). One **daily contract** pays 1.6x and is the same product for everybody that day.
+golden client (rare, 2.5x pay). One **daily contract** pays 1.6x; its product is drawn from
+the player's three newest.
 
 The board holds three offers. Older products pay 12% less per tier below the player's best, so they stay worth taking.
 Abandoning costs two reputation and nothing else.

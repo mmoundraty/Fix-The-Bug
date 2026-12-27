@@ -6,7 +6,7 @@ one at the start, 25 at level 30, 80 at level 100. About 70 hours for a very act
 | Level | Stage | What arrives around it |
 |---|---|---|
 | 1 | Beginner Developer | Scrubbing, missing characters |
-| 5 | Junior Developer | Daily contracts, first hires, hotfixes |
+| 5 | Junior Developer | Daily contracts. The first hire comes at 4, hotfixes at 6 |
 | 10 | Freelance Developer | Home office, infinite loops, weekly challenges |
 | 20 | Independent Developer | Indie studio, golden clients, automatic approval |
 | 30 | Indie Studio Owner | Startup office, e-commerce |
