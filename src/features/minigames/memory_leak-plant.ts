@@ -5,7 +5,7 @@ import { audio, type LoopHandle } from '@/lib/audio';
 import { prefersReducedMotion, unseen } from '@/lib/motion';
 
 /** Seconds on the torch until a joint seals by itself. */
-export const HOLD = 1.1;
+const HOLD = 1.1;
 export const plantSize = (narrow: boolean) =>
   narrow
     ? { w: 360, h: 282, tw: 90, th: 79, gx: 45, gy: 44, pipe: 18, pool: 56, joint: 1 }

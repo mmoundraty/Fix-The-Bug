@@ -3,7 +3,7 @@
 import { away, type InfiniteLoopSpec } from '@/game/puzzles/infinite_loop';
 import { prefersReducedMotion, unseen } from '@/lib/motion';
 
-export const BALL = 8;
+const BALL = 8;
 /** Half the width of a gap. */
 export const SLOT = 12;
 /** Fewer rings are thicker rings. */

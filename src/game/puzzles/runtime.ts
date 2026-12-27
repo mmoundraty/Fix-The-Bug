@@ -5,7 +5,7 @@ import { type Rng, pick, shuffle } from '../rng';
 import type { Puzzle } from './types';
 
 /** What a cartridge can do to the product, and the settings it comes in. The machine always works in this order. */
-export const PARTS = {
+const PARTS = {
   shape: ['mug', 'glass', 'jar', 'bowl'],
   stretch: ['tall', 'wide', 'small'],
   paint: ['coral', 'sky', 'lemon', 'mint', 'grape'],

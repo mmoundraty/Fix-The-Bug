@@ -52,7 +52,7 @@ export const comboWindow = (world: Pick<World, 'equipment'>, type: BugType | nul
 export const comboPay = (world: Pick<World, 'equipment'>, combo: number) => Math.min(EFFECTS.comboCap[world.equipment.coffee]!, 1 + ECONOMY.comboStep * Math.max(0, combo - 1));
 
 /** Pay for one repaired bug. Hand repairs get the workstation, mastery and combo bonuses. */
-export function repairPay(world: World, contract: Contract, bug: Bug, byHand: boolean): { money: number; xp: number } {
+function repairPay(world: World, contract: Contract, bug: Bug, byHand: boolean): { money: number; xp: number } {
   const effort = bugValue(bug.type, bug.difficulty) * ECONOMY.repairShare * (bug.regression ? ECONOMY.regressionPay : 1);
   const hand = byHand
     ? EFFECTS.handPay[world.equipment.workstation]! * comboPay(world, world.player.combo) * (1 + masteryStars(world.mastery[bug.type].fixed) * MASTERY_PAY_PER_STAR)

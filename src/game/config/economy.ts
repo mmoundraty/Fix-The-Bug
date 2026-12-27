@@ -143,7 +143,7 @@ export const payRate = (tier: number) => ECONOMY.payBase * Math.pow(ECONOMY.payG
 export const xpRate = (tier: number) => ECONOMY.xpBase * Math.pow(ECONOMY.xpGrowth, tier - 1);
 
 /** What an active player and their team earn in a minute at `level`. Measured with `npm run sim`. */
-export const incomeAt = (level: number) => payRate(fractionalTier(level)) * 2.4 * 1.055 ** level;
+const incomeAt = (level: number) => payRate(fractionalTier(level)) * 2.4 * 1.055 ** level;
 /** Every price tag is a number of minutes of work, so prices follow any change to pay. Rounded to two digits. */
 export const price = (level: number, minutes: number) => Number((incomeAt(level) * minutes).toPrecision(2));
 

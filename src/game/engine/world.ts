@@ -12,7 +12,7 @@ import { planProject } from './project';
 export const roll = (world: World, tag: string): Rng =>
   createRng(hashSeed(world.player.seed, tag, world.player.rolls++));
 
-export const dayKey = (now: number) => new Date(now).toISOString().slice(0, 10);
+const dayKey = (now: number) => new Date(now).toISOString().slice(0, 10);
 /** ISO week, e.g. 2026-W52. Weeks start on Monday, UTC. */
 export function weekKey(now: number): string {
   const d = new Date(now);
@@ -36,7 +36,7 @@ export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.t
 export const hasHidden = (c: Contract) => c.bugs.some((b) => b.status === 'hidden');
 
 /** Untouched projects still show a little life, so the meter always has somewhere to climb from. */
-export const BASE_HEALTH = 0.08;
+const BASE_HEALTH = 0.08;
 /** Works on snapshots too: hidden bugs are missing from the list there but counted in `effort`. */
 export function contractHealth(contract: Pick<Contract, 'effort' | 'bugs'>): number {
   let total = contract.effort;
@@ -106,7 +106,7 @@ function buildContract(
   };
 }
 
-export const TUTORIAL_SEED = 20_260_101;
+const TUTORIAL_SEED = 20_260_101;
 
 /** Writes the project's files and bugs into the contract and puts it on the player's desk. */
 export function startContract(contract: Contract, ctx: Ctx, hiddenMult: number): void {

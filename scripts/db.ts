@@ -43,7 +43,7 @@ export async function startLocalDb(): Promise<void> {
   throw new Error(`Local Postgres did not start. See ${path.join(DATA, 'server.log')}`);
 }
 
-export async function stopLocalDb(): Promise<void> {
+async function stopLocalDb(): Promise<void> {
   const { pg_ctl } = await binaries();
   spawnSync(pg_ctl, ['-D', DATA, '-m', 'fast', 'stop'], { stdio: 'ignore' });
 }

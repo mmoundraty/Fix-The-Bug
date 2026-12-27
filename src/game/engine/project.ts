@@ -17,7 +17,7 @@ export interface ProjectPlan {
   parSeconds: number;
 }
 
-export const MAX_BUGS_PER_FILE = 5;
+const MAX_BUGS_PER_FILE = 5;
 
 /** Newly unlocked bug types start gentle and catch up with the contract over the next levels. */
 function difficultyFor(rng: Rng, type: BugType, level: number, [min, max]: readonly [number, number]) {
@@ -100,7 +100,7 @@ type SpecSource = Pick<Contract, 'key' | 'kind'>;
 type BugSource = Pick<Bug, 'type' | 'seed' | 'difficulty'>;
 
 /** The very first thing a new player cleans is the title of the game. */
-export const TITLE_LINES = ['/*', '', '', '', ' */'];
+const TITLE_LINES = ['/*', '', '', '', ' */'];
 
 /** The one way to get a bug's puzzle. Client and server must both come through here. */
 export function specFor(contract: SpecSource, bug: BugSource): unknown {
@@ -111,7 +111,7 @@ export function specFor(contract: SpecSource, bug: BugSource): unknown {
   return spec;
 }
 
-export const codeFor = (contract: SpecSource, bug: BugSource): CodeBlock =>
+const codeFor = (contract: SpecSource, bug: BugSource): CodeBlock =>
   puzzleFor(bug.type).code(specFor(contract, bug), CONTRACTS[contract.key].words);
 
 export type FileSection =

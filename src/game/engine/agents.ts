@@ -11,7 +11,7 @@ import { type Emit, addXp, checkAchievements, count, deliver, earn, fixBug, refr
 import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, isHeld, offers, openBugs, roll, startContract, tokenCap } from './world';
 
 const working = (type: AgentType) => (w: Pick<World, 'agents'>) => w.agents.some((a) => a.type === type && !a.paused);
-export const hasOrchestrator = working('orchestrator');
+const hasOrchestrator = working('orchestrator');
 const hasSenior = working('senior');
 
 /** An agent's effective numbers after level, upgrades, quirk and equipment. */
@@ -42,7 +42,7 @@ export function fit(type: AgentType, bug: BugType): 0 | 1 | 2 {
 export const canAttempt = (agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty'>) =>
   bug.difficulty <= power.context + 1 && fit(agent.type, bug.type) > 0;
 
-export function successChance(agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty' | 'attempts'>): number {
+function successChance(agent: Agent, power: AgentPower, bug: Pick<Bug, 'type' | 'difficulty' | 'attempts'>): number {
   const p =
     power.accuracy + (fit(agent.type, bug.type) === 2 ? ECONOMY.specialtyAccuracy : 0) -
     Math.max(0, bug.difficulty - power.context) * ECONOMY.stretchPenalty + bug.attempts * ECONOMY.retryBonus;
@@ -57,7 +57,7 @@ const effortOf = ({ kind, contract, bug }: Task) =>
   : kind === 'test' ? ECONOMY.testEffort * (1 + contract.bugs.length * ECONOMY.testPerBug)
   : ECONOMY.searchEffort);
 
-export function planJob(agent: Agent, power: AgentPower, task: Task) {
+function planJob(agent: Agent, power: AgentPower, task: Task) {
   const effort = effortOf(task);
   const boost = task.bug && fit(agent.type, task.bug.type) === 2 ? ECONOMY.specialtySpeed : 1;
   return {

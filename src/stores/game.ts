@@ -75,7 +75,7 @@ export const bugKey = (contract: Pick<Contract, 'seed'>, bug: Pick<Bug, 'index'>
 
 let ids = 0;
 /** What a first-time visitor plays until the server has created their account. Same seed, same puzzles. */
-export function localSnapshot(): Snapshot {
+function localSnapshot(): Snapshot {
   const uuid = () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`;
   return toSnapshot(newWorld({ now: 0, uuid }, { id: uuid(), seed: 1 }), 0);
 }

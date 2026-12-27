@@ -5,7 +5,7 @@ import { type Rng, chance, int, pick, shuffle } from '../rng';
 import type { Puzzle } from './types';
 
 /** Things two tasks cannot use at the same moment. */
-export const SHARED = ['file', 'cart', 'server', 'calendar', 'coffee'] as const;
+const SHARED = ['file', 'cart', 'server', 'calendar', 'coffee'] as const;
 export type Shared = (typeof SHARED)[number];
 
 export interface Task {

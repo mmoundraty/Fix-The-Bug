@@ -11,7 +11,7 @@ import { db } from './db';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-export const usesSupabase = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const usesSupabase = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 const COOKIE = 'ftb_session';
 const SESSION_DAYS = 365;
@@ -67,11 +67,11 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number, options: object) => Promise<Buffer>;
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-export async function hashPassword(password: string): Promise<string> {
+async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `scrypt$${salt.toString('base64')}$${(await derive(password.normalize(), salt, 64, COST)).toString('base64')}`;
 }
-export async function checkPassword(password: string, stored: string): Promise<boolean> {
+async function checkPassword(password: string, stored: string): Promise<boolean> {
   const [, salt, hash] = stored.split('$');
   if (!salt || !hash) return false;
   const expected = Buffer.from(hash, 'base64');

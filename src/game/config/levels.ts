@@ -12,7 +12,7 @@ export const MAX_LEVEL = 100;
  * they and their team get through in a minute by then (measured with `npm run sim`). Levels in between are interpolated.
  * It adds up to about 70 hours.
  */
-export const PACE = [
+const PACE = [
   { level: 1, minutes: 1, effort: 3 },
   { level: 5, minutes: 3, effort: 3.6 },
   { level: 10, minutes: 6.5, effort: 5 },
