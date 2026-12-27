@@ -43,4 +43,13 @@ describe('built-in accounts', () => {
     await left(-1);
     expect(await currentAccount()).toBeNull();
   });
+
+  it('take one address and one only for a guest who signs up twice at once', async () => {
+    const { userId } = await guest();
+    const [a, b] = [address(), address()];
+    const answers = await Promise.all([said(signUp(a, 'correct horse')), said(signUp(b, 'battery staple'))]);
+    expect(answers.sort()).toEqual(['You are already signed in.', 'done']);
+    const { email } = await db.user.findUniqueOrThrow({ where: { id: userId } });
+    expect(await said(signIn(email!, email === a ? 'correct horse' : 'battery staple'))).toBe('done');
+  });
 });

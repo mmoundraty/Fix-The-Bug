@@ -154,14 +154,17 @@ export async function signUp(email: string, password: string): Promise<{ confirm
   };
   await refuseTaken();
   const data = { email, passwordHash: await hashPassword(password), isGuest: false };
+  let saved = 1;
   try {
-    if (account) await db.user.update({ where: { id: account.userId }, data });
+    if (account) ({ count: saved } = await db.user.updateMany({ where: { id: account.userId, isGuest: true }, data }));
     else await openSession((await db.user.create({ data })).id);
   } catch (error) {
     // Two people asking at once: the unique email let only one of them have it.
     await refuseTaken();
     throw error;
   }
+  // Two forms sent at once for one guest: the first one counts.
+  if (!saved) return authFailed('You are already signed in.');
   return { confirmEmail: false };
 }
 
