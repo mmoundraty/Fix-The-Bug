@@ -217,7 +217,9 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
     job.startedAt = at - length * 0.5;
     job.endsAt = at + length * 0.5;
     job.seed = hashSeed(job.seed, bug.attempts);
-    world.player.tokens = Math.max(0, world.player.tokens - Math.round(job.tokens * 0.3));
+    const more = Math.min(world.player.tokens, Math.round(job.tokens * 0.3));
+    world.player.tokens -= more;
+    count(world, 'tokensSpent', more);
     emit({ type: 'agent_trouble', agentId: agent.id, bugId: bug.id, kind: 'slow' });
   } else if (kind === 'regression') {
     fixed();
