@@ -32,14 +32,14 @@ export function UnlockLine({ unlock: u, note }: { unlock: Unlock; note?: string 
 /** What a level brought. Several levels at once are one celebration. */
 function News({ levels }: { levels: readonly number[] }) {
   const level = levels[levels.length - 1]!;
-  const promotion = CAREER.find((c) => levels.includes(c.level));
+  const promotion = CAREER.findLast((c) => levels.includes(c.level));
   const unlocks = levels.flatMap(unlocksAt).filter((u) => u.kind !== 'career').slice(0, 5);
   return (
     <>
       <span className={css.badge}>{level}</span>
       <span className={css.words}>
         <b>{promotion ? promotion.title : `Level ${level}`}</b>
-        {promotion && <small>Promoted at level {level}</small>}
+        {promotion && <small>Promoted at level {promotion.level}</small>}
       </span>
       {unlocks.length > 0 && (
         <ul>
