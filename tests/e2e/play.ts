@@ -85,7 +85,8 @@ async function step(page: Page): Promise<string | null> {
   // The bench folds open and scrolls into view; a hand waits for it to stand still.
   for (let before = '', now = '-'; before !== now; await page.waitForTimeout(250)) [before, now] = [now, JSON.stringify(await root.boundingBox())];
   await SOLVERS[bug.type](page, root, spec, puzzleFor(bug.type).solve(spec));
-  await expect(root).not.toHaveAttribute('data-state', 'open', { timeout: 12_000 });
+  // Repaired, or no longer on screen: after the last one in a file the game goes on to the next.
+  await expect(page.locator(`[data-bug="${key}"][data-state="open"]`)).toHaveCount(0, { timeout: 12_000 });
   return bug.type;
 }
 
