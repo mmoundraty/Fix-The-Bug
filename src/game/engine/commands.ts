@@ -13,9 +13,9 @@ import { createRng, hashSeed, int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
 import { agentPower, canAttempt, dispatch, openReviews, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
-import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug, xpGain } from './rewards';
+import { type Emit, addCosmetic, addXp, checkAchievements, comboWindow, count, deliver, earn, fixBug, payChallenge, xpGain } from './rewards';
 import type { Command } from './schema';
-import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, isHeld, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, cancelJob, deskSpace, endContract, fillBoard, hotfixEnds, isHeld, offers, openBugs, roll, startContract } from './world';
 
 type Run<T extends Command['type']> = (world: World, ctx: Ctx, command: Extract<Command, { type: T }>, emit: Emit) => void;
 
@@ -183,7 +183,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     const contract = world.contracts.find((c) => c.id === contractId);
     if (!contract) return refuse('stale', 'That offer is gone.');
     if (contract.status === 'active') return;
-    if (activeContracts(world).length >= contractSlots(world)) return refuse('not_allowed', 'Your desk is full. Deliver something first.');
+    if (activeContracts(world).length >= deskSpace(world, contract.kind)) return refuse('not_allowed', 'Your desk is full. Deliver something first.');
     startContract(contract, ctx, EFFECTS.hiddenBugMult[world.equipment.test_suite]!);
     emit({ type: 'accepted', contractId, by: 'player' });
     fillBoard(world, ctx);
@@ -264,8 +264,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (item.cost === null) return refuse('locked', item.text);
     needLevel(world, item.level);
     spend(world, item.cost);
-    world.cosmetics.push(key);
-    if (item.kind === 'decor') world.settings.decor.push(key);
+    addCosmetic(world, key);
   },
 
   hire(world, ctx, { agentType, agentId }) {
@@ -351,10 +350,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     const challenge = world.challenges.find((c) => c.key === key);
     if (!challenge || challenge.claimedAt !== null) return;
     if (challenge.progress < challenge.goal) return refuse('not_allowed', 'Not finished yet.');
-    challenge.claimedAt = ctx.now;
-    world.player.reputation += ECONOMY.weeklyRep;
-    world.player.tokens = EFFECTS.tokenCap[world.equipment.server]!;
-    emit({ type: 'money', amount: earn(world, challengeReward(world.player.level)), reason: 'challenge' });
+    emit({ type: 'money', amount: payChallenge(world, ctx, challenge), reason: 'challenge' });
   },
 
   automation(world, ctx, { autoApprove, autoDeliver, autoAccept }, emit) {

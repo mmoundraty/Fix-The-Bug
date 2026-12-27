@@ -337,6 +337,31 @@ test('a verdict leaves at once, too', async ({ page, context }) => {
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
 });
 
+test('a guest whose session is gone can start over', async ({ page, context }) => {
+  await stage(context, 'level=30', '');
+  await page.goto('/');
+  await context.clearCookies();
+  // Coming back to the page makes it ask the server.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('This browser lost the key')).toBeVisible();
+  await page.getByRole('button', { name: 'Start a new company' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.locator('[data-nav]')).toHaveCount(0);
+});
+
+test('the daily contract can be taken with a full desk, and nothing else', async ({ page, context }) => {
+  await stage(context, 'level=30', '');
+  await page.goto('/');
+  await page.locator('[data-nav="contracts"]:visible').click();
+  await expect(page.getByText('today’s contract still fits')).toBeVisible();
+  const take = (kind: string) => page.locator(`li[data-kind="${kind}"]`).getByRole('button', { name: 'Take the job' });
+  await expect(take('standard').first()).toBeDisabled();
+  await take('daily').click();
+  await expect(take('daily')).toHaveCount(0);
+  await page.locator('[data-nav="contracts"]:visible').click();
+  await expect(page.getByText('screens are full')).toBeVisible();
+});
+
 test('signing in waits for the guest that the first touch is creating', async ({ page }) => {
   const asked: string[] = [];
   await page.route('**/api/auth', async (route) => {

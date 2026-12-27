@@ -13,6 +13,7 @@ import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, isHeld, o
 const working = (type: AgentType) => (w: Pick<World, 'agents'>) => w.agents.some((a) => a.type === type && !a.paused);
 const hasOrchestrator = working('orchestrator');
 const hasSenior = working('senior');
+const hasTester = working('tester');
 
 /** An agent's effective numbers after level, upgrades, quirk and equipment. */
 export function agentPower(world: Pick<World, 'agents' | 'equipment'>, agent: Agent, away = false) {
@@ -83,11 +84,13 @@ const openWork = (world: World, busy: Set<string>, at: number, away: boolean): W
       return { contract, left: open.length, free: open.filter((b) => !busy.has(b.id) && (away || !isHeld(b, at))) };
     });
 
+/** Testing agents run the tests. An orchestrator without one does it, slowly, or nothing would ever be delivered. */
+export const runsTests = (world: Pick<World, 'agents'>, agent: Agent) => agent.type === 'tester' || (agent.type === 'orchestrator' && !hasTester(world));
+
 function nextTask(world: World, agent: Agent, power: AgentPower, work: Work[], busy: Set<string>): Task | null {
-  if (agent.type === 'orchestrator') return null;
   const mine = agent.contractId ? work.filter((w) => w.contract.id === agent.contractId) : work;
 
-  if (agent.type === 'tester') {
+  if (runsTests(world, agent)) {
     const ready = mine.find((w) => !w.contract.green && w.left === 0 && !busy.has(w.contract.id));
     if (ready) return { kind: 'test', contract: ready.contract };
   }
@@ -194,8 +197,8 @@ function resolveRepair(world: World, ctx: Ctx, agent: Agent, contract: Contract,
   if (kind === 'review' && openReviews(world).length >= ECONOMY.maxOpenReviews) kind = 'slow';
   if (kind === 'review') {
     const flawed = chance(rng, ECONOMY.flawedShare);
-    if (agent.type !== 'senior' && (hasSenior(world) || hasOrchestrator(world))) {
-      // A senior colleague looks at it: good patches go in, bad ones go back for another try.
+    if (hasOrchestrator(world) || (agent.type !== 'senior' && hasSenior(world))) {
+      // The orchestrator or a senior colleague looks at it: good patches go in, bad ones go back for another try.
       if (!flawed) return fixed();
       kind = 'slow';
     } else if (world.player.autoApprove && world.player.level >= FEATURES.autoApprove) {
@@ -249,6 +252,8 @@ export function reviewPatch(world: World, ctx: Ctx, job: Job, approve: boolean, 
     }
   } else {
     bug.attempts++;
+    // Only a bad patch is the agent's failure. A good one that was sent back is not.
+    if (job.flawed) agent.failed++;
     gainAgentXp(agent, effort * (job.flawed ? ECONOMY.learn.caught : ECONOMY.learn.rejected), emit);
   }
 }
@@ -412,6 +417,6 @@ export function settle(world: World, ctx: Ctx, emit: Emit): void {
   else if (gap > 0) advance(world, ctx, world.player.settledAt, ctx.now, false, emit);
   world.player.settledAt = Math.max(world.player.settledAt, ctx.now);
   fillBoard(world, ctx);
-  refreshChallenges(world, ctx);
+  refreshChallenges(world, ctx, emit);
   checkAchievements(world, ctx, emit);
 }

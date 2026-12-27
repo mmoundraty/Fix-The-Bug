@@ -3,6 +3,7 @@ import pg from 'pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@/game/engine/schema';
 import { specFor } from '@/game/engine/project';
+import { challengeReward } from '@/game/engine/rewards';
 import { puzzleFor } from '@/game/puzzles';
 import type { Bug, Contract, GameError, Snapshot } from '@/game/types';
 import { db } from '@/server/db';
@@ -225,6 +226,18 @@ describe('persistence', () => {
     const names = (await db.gameplayEvent.findMany({ where: { playerId: snap.player.id }, orderBy: { id: 'asc' } })).map((e) => e.name);
     expect(names).toEqual(['tutorial_started', 'first_bug_repaired', 'first_contract_completed', 'first_upgrade_purchased']);
   });
+});
+
+it('rewards from an earlier week are paid once, however many tabs come back', async () => {
+  const user = await newUser();
+  const { player, challenges } = await promote(user, 30, 0);
+  const { key, goal, periodKey } = challenges[0]!;
+  await db.weeklyChallenge.updateMany({ where: { playerId: player.id, periodKey }, data: { periodKey: '2020-W01' } });
+  await db.weeklyChallenge.updateMany({ where: { playerId: player.id, key }, data: { progress: goal } });
+  await times(8, () => send(user, { type: 'sync' }));
+  const after = await sync(user);
+  expect(after.player.money).toBe(challengeReward(30));
+  expect(after.challenges.every((c) => c.periodKey === periodKey && c.claimedAt === null)).toBe(true);
 });
 
 describe('boundaries', () => {

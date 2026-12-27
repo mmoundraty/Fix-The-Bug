@@ -93,7 +93,8 @@ export function AgentFile({ agent, now, onClose }: { agent: Agent; now: number; 
             <li>The whole team works 20% faster.</li>
             <li>Bugs go to whoever is best at them.</li>
             <li>The contract closest to done comes first.</li>
-            <li>Uncertain patches are checked before they reach you.</li>
+            <li>Uncertain patches are checked, so they never wait for you.</li>
+            <li>Without a testing agent, the tests still get run. Slowly.</li>
             <li>Finished work is delivered, and new contracts are taken.</li>
           </ul>
         </section>

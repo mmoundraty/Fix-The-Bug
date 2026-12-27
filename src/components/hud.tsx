@@ -4,7 +4,7 @@ import { AGENTS } from '@/game/config/agents';
 import { EFFECTS } from '@/game/config/equipment';
 import { FEATURES, MAX_LEVEL, careerStage, xpToNext } from '@/game/config/levels';
 import { comboPay } from '@/game/engine/rewards';
-import { contractSlots } from '@/game/engine/world';
+import { canTakeOffer } from '@/game/engine/world';
 import { audio } from '@/lib/audio';
 import { compact, money } from '@/lib/format';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -88,7 +88,7 @@ export function Nav({ className = '' }: { className?: string }) {
   const { level } = snap.player;
   const reviews = snap.jobs.filter((j) => j.status === 'review').length;
   const badges: Partial<Record<string, number>> = {
-    contracts: activeContracts({ snap }).length < contractSlots(snap) ? 1 : 0,
+    contracts: canTakeOffer(snap) ? 1 : 0,
     team: reviews,
     career: snap.challenges.filter((c) => c.claimedAt === null && c.progress >= c.goal).length,
   };

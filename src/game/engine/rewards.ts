@@ -5,8 +5,9 @@ import { CONTRACTS, CONTRACT_KEYS, fractionalTier } from '../config/contracts';
 import { ECONOMY, MASTERY_PAY_PER_STAR, MODIFIERS, masteryStars, payRate } from '../config/economy';
 import { EFFECTS } from '../config/equipment';
 import { FEATURES, MAX_LEVEL, xpToNext } from '../config/levels';
+import { COSMETICS, type CosmeticKey } from '../config/office';
 import { createRng, hashSeed, shuffle } from '../rng';
-import type { Bug, Contract, Ctx, GameEvent, Stats, World } from '../types';
+import type { Bug, Challenge, Contract, Ctx, GameEvent, Stats, World } from '../types';
 import { daysLeftInWeek, endContract, fillBoard, weekKey } from './world';
 
 export type Emit = (event: GameEvent) => void;
@@ -117,22 +118,30 @@ export function deliver(world: World, ctx: Ctx, contract: Contract, by: string, 
   fillBoard(world, ctx);
 }
 
+/** Decorations go straight into the office, whether bought or earned. */
+export function addCosmetic(world: World, key: CosmeticKey): void {
+  world.cosmetics.push(key);
+  if (COSMETICS[key].kind === 'decor') world.settings.decor.push(key);
+}
+
 export function checkAchievements(world: World, ctx: Ctx, emit: Emit): void {
   for (const key of ACHIEVEMENT_KEYS) {
     const def = ACHIEVEMENTS[key];
     if (key in world.achievements || def.value(world) < def.goal) continue;
     world.achievements[key] = ctx.now;
     world.player.reputation += def.rep;
-    if ('cosmetic' in def && !world.cosmetics.includes(def.cosmetic)) world.cosmetics.push(def.cosmetic);
+    if ('cosmetic' in def && !world.cosmetics.includes(def.cosmetic)) addCosmetic(world, def.cosmetic);
     emit({ type: 'achievement', key });
   }
 }
 
-/** Deals three challenges at the start of each ISO week. */
-export function refreshChallenges(world: World, ctx: Ctx): void {
+/** Deals three challenges at the start of each ISO week, after paying what was finished and never collected. */
+export function refreshChallenges(world: World, ctx: Ctx, emit: Emit): void {
   if (world.player.level < FEATURES.weekly) return;
   const week = weekKey(ctx.now);
   if ((world.challenges[0]?.periodKey ?? '') >= week) return;
+  const forgotten = world.challenges.filter((c) => c.claimedAt === null && c.progress >= c.goal);
+  if (forgotten.length) emit({ type: 'money', amount: forgotten.reduce((sum, c) => sum + payChallenge(world, ctx, c), 0), reason: 'last_week' });
   const todayIsDone = !world.contracts.some((c) => c.kind === 'daily');
   const possible = CHALLENGE_KEYS.filter((key) => {
     const { metric, goal } = CHALLENGES[key];
@@ -144,6 +153,14 @@ export function refreshChallenges(world: World, ctx: Ctx): void {
   world.challenges = shuffle(createRng(hashSeed(world.player.seed, week)), possible)
     .slice(0, ECONOMY.weeklyCount)
     .map((key) => ({ periodKey: week, key, goal: CHALLENGES[key].goal, progress: 0, claimedAt: null }));
+}
+
+/** Marks a finished challenge as collected. Returns the money. */
+export function payChallenge(world: World, ctx: Ctx, challenge: Challenge): number {
+  challenge.claimedAt = ctx.now;
+  world.player.reputation += ECONOMY.weeklyRep;
+  world.player.tokens = EFFECTS.tokenCap[world.equipment.server]!;
+  return earn(world, challengeReward(world.player.level));
 }
 
 export const challengeReward = (level: number) => Math.round(payRate(fractionalTier(level)) * ECONOMY.weeklyEffort);

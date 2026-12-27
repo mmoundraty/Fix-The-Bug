@@ -4,14 +4,15 @@ import { CONTRACTS, CONTRACT_KEYS } from '@/game/config/contracts';
 import { ECONOMY } from '@/game/config/economy';
 import { EFFECTS, EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
 import { MAX_LEVEL } from '@/game/config/levels';
-import { agentPower, canAttempt } from '@/game/engine/agents';
+import { agentPower, canAttempt, fit, runsTests } from '@/game/engine/agents';
 import { composeFile, planProject, specFor } from '@/game/engine/project';
+import { challengeReward } from '@/game/engine/rewards';
 import { commandSchema } from '@/game/engine/schema';
 import { toSnapshot } from '@/game/engine/snapshot';
-import { contractHealth, weekKey } from '@/game/engine/world';
+import { canTakeOffer, contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
-import { type AgentType, agentXpToNext } from '@/game/config/agents';
+import { AGENT_TYPES, type AgentType, agentXpToNext } from '@/game/config/agents';
 import { type Agent, type Bug, type Contract, type GameEvent, GameError } from '@/game/types';
 import { START, Table } from './helpers';
 
@@ -235,6 +236,41 @@ describe('the calendar', () => {
       }).flat();
     expect(asked(false)).toContain('daily_4');
     expect(asked(true)).not.toContain('daily_4');
+  });
+  it('the daily contract fits on top of a full desk, and only that one', () => {
+    const t = new Table(5).promote(40);
+    const offer = (kind: string) => t.world.contracts.find((c) => c.status === 'offered' && c.kind === kind)!;
+    t.do({ type: 'accept', contractId: offer('standard').id });
+    expect(canTakeOffer(t.world)).toBe(true);
+    expect(() => t.do({ type: 'accept', contractId: offer('standard').id })).toThrow('full');
+    t.do({ type: 'accept', contractId: offer('daily').id });
+    expect(t.active).toHaveLength(2);
+    // Tomorrow's has to wait until there is room again.
+    t.wait(86_400_000).do({ type: 'sync' });
+    expect(canTakeOffer(t.world)).toBe(false);
+    expect(() => t.do({ type: 'accept', contractId: offer('daily').id })).toThrow('full');
+  });
+  it('rewards nobody collected are paid once when the week ends', () => {
+    const t = new Table(5).promote(30);
+    const [done, collected, unfinished] = t.world.challenges;
+    done!.progress = done!.goal;
+    Object.assign(collected!, { progress: collected!.goal, claimedAt: t.now });
+    expect(unfinished!.progress).toBeLessThan(unfinished!.goal);
+    const { money, reputation } = t.world.player;
+    const paid = t.wait(7 * 86_400_000).do({ type: 'sync' }).filter((e) => e.type === 'money');
+    expect(paid).toEqual([{ type: 'money', amount: challengeReward(30), reason: 'last_week' }]);
+    expect(t.world.player).toMatchObject({ money: money + challengeReward(30), reputation: reputation + ECONOMY.weeklyRep });
+    expect(t.world.challenges.every((c) => c.claimedAt === null && c.periodKey === weekKey(t.now))).toBe(true);
+    expect(t.do({ type: 'sync' })).toEqual([]);
+  });
+  it('a decoration earned with a trophy goes into the office by itself, and stays away once put away', () => {
+    const t = new Table(5);
+    t.world.player.stats.critters = 50;
+    t.do({ type: 'sync' });
+    expect(t.world.settings.decor).toEqual(['decor_cat']);
+    t.do({ type: 'settings', settings: { decor: [] } });
+    t.do({ type: 'sync' });
+    expect(t.world.settings.decor).toEqual([]);
   });
   it('no daily contract promises hidden bugs that it does not have', () => {
     for (let day = 0; day < 60; day++) {
@@ -480,6 +516,44 @@ describe('agents', () => {
     const [away] = t.wait(8 * 3_600_000).do({ type: 'sync' }).filter((e) => e.type === 'away');
     expect(away?.type === 'away' && away.report.contracts).toBeGreaterThan(1);
     expect(t.world.player.stats.contracts).toBeGreaterThan(1);
+  });
+  it('an orchestrator checks the patches of seniors, too', () => {
+    const waiting = (lead: boolean) => {
+      const t = team();
+      t.world.equipment.night_ops = 4;
+      t.world.equipment.pipeline = 2;
+      for (const type of ['senior', 'senior', 'tester', ...(lead ? ['orchestrator' as const] : [])] as const) hire(t, type);
+      for (let night = 0; night < 5; night++) t.wait(12 * 3_600_000).do({ type: 'sync' });
+      return t.world.jobs.filter((j) => j.status === 'review').length;
+    };
+    expect(waiting(false)).toBeGreaterThan(0);
+    expect(waiting(true)).toBe(0);
+  });
+  it('an orchestrator runs the tests while there is no tester at work', () => {
+    const t = team();
+    t.world.equipment.night_ops = 4;
+    hire(t, 'senior');
+    const lead = hire(t, 'orchestrator');
+    t.wait(12 * 3_600_000).do({ type: 'sync' });
+    expect(t.world.player.stats.contracts).toBeGreaterThan(1);
+    const agents = [t.world.agents.find((a) => a.id === lead)!];
+    const tester = { ...agents[0]!, id: 'tester', type: 'tester' as const };
+    expect(runsTests({ agents }, agents[0]!)).toBe(true);
+    expect(runsTests({ agents: [...agents, tester] }, agents[0]!)).toBe(false);
+    expect(runsTests({ agents: [...agents, { ...tester, paused: true }] }, agents[0]!)).toBe(true);
+  });
+  it('every kind of bug is somebody’s specialty', () => {
+    for (const bug of BUG_TYPES) expect(AGENT_TYPES.some((type) => fit(type, bug) === 2), bug).toBe(true);
+  });
+  it('a bad patch that is sent back counts as a failure, a good one does not', () => {
+    for (const flawed of [true, false]) {
+      const t = team();
+      const agentId = hire(t, 'senior');
+      const job = t.world.jobs.find((j) => j.agentId === agentId)!;
+      Object.assign(job, { status: 'review', flawed });
+      t.do({ type: 'review', jobId: job.id, approve: false });
+      expect(t.world.agents[0]!.failed).toBe(Number(flawed));
+    }
   });
   it('away time is limited, slowed and only paid once', () => {
     const earned = (hours: number) => {

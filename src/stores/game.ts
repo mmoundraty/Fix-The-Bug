@@ -47,6 +47,8 @@ interface GameState {
   /** False until the server knows this player; until then the opening contract runs locally. */
   live: boolean;
   account: Account | null;
+  /** The server no longer knows this browser. Only signing in or reloading helps. */
+  signedOut: boolean;
   /** Server clock minus this device's clock. */
   offset: number;
   link: 'ok' | 'lost';
@@ -83,7 +85,7 @@ function localSnapshot(): Snapshot {
 export const useGame = create<GameState>(() => {
   const snap = localSnapshot();
   return {
-    snap, live: false, account: null, offset: 0, link: 'ok', screen: 'workspace', overlay: null, agentId: null, receipt: null, urgent: null, away: null,
+    snap, live: false, account: null, signedOut: false, offset: 0, link: 'ok', screen: 'workspace', overlay: null, agentId: null, receipt: null, urgent: null, away: null,
     contractId: snap.contracts.find((c) => c.status === 'active')?.id ?? null, fileIndex: 0, openBug: null,
     pending: {}, partial: null, toasts: [],
   };
@@ -231,7 +233,7 @@ export function send(order: Order, { quiet = false, after }: { quiet?: boolean; 
       return result;
     } catch (error) {
       if (!(error instanceof CommandError)) throw error;
-      if (error.code === 'signed_out') set({ overlay: 'account' });
+      if (error.code === 'signed_out') set({ overlay: 'account', signedOut: true });
       else if (!quiet) toast(error.message, 'bad');
       if (error.code !== 'signed_out') refresh();
       return null;

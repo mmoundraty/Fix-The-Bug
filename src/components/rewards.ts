@@ -1,6 +1,7 @@
 // Turns what the server says happened into coins, notes and floating numbers. Never the other way round.
 import { BUGS } from '@/game/config/bugs';
 import { ACHIEVEMENTS, type AchievementKey } from '@/game/config/achievements';
+import { COSMETICS } from '@/game/config/office';
 import type { Contract, GameEvent, Snapshot } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { money } from '@/lib/format';
@@ -49,6 +50,7 @@ function celebrate(e: GameEvent, after: Snapshot, before: Snapshot): void {
     }
     case 'money':
       if (e.reason === 'critter') return; // paid where it was squashed
+      if (e.reason === 'last_week') toast(`Last week's rewards were still on the table: +${money(e.amount)}`, 'gold', { icon: 'trophy' });
       return pay(window.innerWidth / 2, window.innerHeight / 2, e.amount, 12);
     case 'delivered': {
       // An open receipt pays out by itself.
@@ -66,7 +68,7 @@ function celebrate(e: GameEvent, after: Snapshot, before: Snapshot): void {
     case 'achievement': {
       const def = ACHIEVEMENTS[e.key as AchievementKey];
       audio.sfx('achievement');
-      return toast(def.name, 'gold', { title: 'Achievement', icon: 'trophy' });
+      return toast(def.name, 'gold', { title: 'cosmetic' in def ? `Achievement. Yours to keep: ${COSMETICS[def.cosmetic].name.toLowerCase()}` : 'Achievement', icon: 'trophy' });
     }
     case 'agent_trouble': {
       const agent = after.agents.find((a) => a.id === e.agentId);
@@ -83,7 +85,7 @@ function celebrate(e: GameEvent, after: Snapshot, before: Snapshot): void {
 
 export const attachRewards = (): (() => void) =>
   onEvents((events, { snapshot }, before) => {
-    // A long absence arrives as one report instead of a thousand coins.
-    if (events.some((e) => e.type === 'away')) return;
-    for (const e of events) celebrate(e, snapshot, before);
+    // A long absence arrives as one report instead of a thousand coins. Last week's rewards are not in it.
+    const away = events.some((e) => e.type === 'away');
+    for (const e of events) if (!away || e.type === 'money') celebrate(e, snapshot, before);
   });

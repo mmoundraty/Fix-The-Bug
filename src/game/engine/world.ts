@@ -24,9 +24,13 @@ export function weekKey(now: number): string {
 /** Including today. */
 export const daysLeftInWeek = (now: number) => 7 - ((new Date(now).getUTCDay() + 6) % 7);
 
-export const activeContracts = (w: World) => w.contracts.filter((c) => c.status === 'active');
-export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offered');
+export const activeContracts = (w: Pick<World, 'contracts'>) => w.contracts.filter((c) => c.status === 'active');
+export const offers = (w: Pick<World, 'contracts'>) => w.contracts.filter((c) => c.status === 'offered');
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;
+/** How many contracts may be open once this one is taken. Today's contract fits on top of a full desk, or a busy team would never leave room for it. */
+export const deskSpace = (w: Pick<World, 'equipment'>, kind: ContractKind) => contractSlots(w) + Number(kind === 'daily');
+/** Whether anything on the board can be taken right now. */
+export const canTakeOffer = (w: Pick<World, 'equipment' | 'contracts'>) => offers(w).some((c) => activeContracts(w).length < deskSpace(w, c.kind));
 export const tokenCap = (w: Pick<World, 'equipment'>) => EFFECTS.tokenCap[w.equipment.server]!;
 export const openBugs = (c: Contract) => c.bugs.filter((b) => b.status === 'open');
 /** In the player's hands. A tab that was closed never gives its bug back, so this runs out. */

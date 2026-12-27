@@ -5,7 +5,7 @@ import { Sheet } from '@/components/sheet';
 import { BUGS } from '@/game/config/bugs';
 import { ECONOMY, MODIFIERS } from '@/game/config/economy';
 import { contractInfo, planProject } from '@/game/engine/project';
-import { contractSlots } from '@/game/engine/world';
+import { canTakeOffer, contractSlots, deskSpace } from '@/game/engine/world';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { duration, money, plural } from '@/lib/format';
@@ -21,9 +21,10 @@ export function ContractBoard() {
   const offers = snap.contracts.filter((c) => c.status === 'offered').sort((a, b) => Number(b.kind === 'daily') - Number(a.kind === 'daily') || a.slot - b.slot);
   const slots = contractSlots(snap);
   const free = active.length < slots;
+  const daily = canTakeOffer(snap);
   /** Offers that carry a stamp but are not on the desk yet. They need their place there, too. */
   const [taken, setTaken] = useState<readonly string[]>([]);
-  const full = active.length + offers.filter((c) => taken.includes(c.id)).length >= slots;
+  const onDesk = active.length + offers.filter((c) => taken.includes(c.id)).length;
   const accept = async (id: string) => {
     setTaken((all) => [...all, id]);
     audio.sfx('stamp');
@@ -36,7 +37,7 @@ export function ContractBoard() {
       title="Contracts"
       onClose={() => openOverlay(null)}
       aside={<>
-        <p className="flex-[1_1_9rem] text-sm text-ink-3">{free ? 'Pick your next client.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
+        <p className="flex-[1_1_9rem] text-sm text-ink-3">{free ? 'Pick your next client.' : daily ? 'Your desk is full, but today’s contract still fits.' : slots === 1 ? 'Finish the open job first, or add a monitor to run two at once.' : `Your ${slots} screens are full.`}</p>
         <Reroll />
       </>}
     >
@@ -60,7 +61,7 @@ export function ContractBoard() {
         </ul>
       )}
       <ul className={css.offers}>
-        {offers.map((c) => <Offer key={c.id} contract={c} taken={taken.includes(c.id)} disabled={full} onAccept={() => accept(c.id)} />)}
+        {offers.map((c) => <Offer key={c.id} contract={c} taken={taken.includes(c.id)} disabled={onDesk >= deskSpace(snap, c.kind)} onAccept={() => accept(c.id)} />)}
       </ul>
     </Sheet>
   );
