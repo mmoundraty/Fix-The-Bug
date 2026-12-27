@@ -11,7 +11,7 @@ import { COSMETICS, OFFICE_TIERS } from '../config/office';
 import { puzzleFor } from '../puzzles';
 import { createRng, hashSeed, int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
-import { agentPower, canAttempt, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
+import { agentPower, canAttempt, dispatch, openReviews, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
 import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug } from './rewards';
 import type { Command } from './schema';
@@ -352,8 +352,12 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     emit({ type: 'money', amount: earn(world, challengeReward(world.player.level)), reason: 'challenge' });
   },
 
-  automation(world, _ctx, { autoApprove, autoDeliver, autoAccept }) {
-    if (autoApprove) needLevel(world, FEATURES.autoApprove);
+  automation(world, ctx, { autoApprove, autoDeliver, autoAccept }, emit) {
+    if (autoApprove) {
+      needLevel(world, FEATURES.autoApprove);
+      // Also those that are waiting already: nobody will come back to them.
+      for (const job of openReviews(world)) reviewPatch(world, ctx, job, true, emit);
+    }
     world.player.autoApprove = autoApprove ?? world.player.autoApprove;
     world.player.autoDeliver = autoDeliver ?? world.player.autoDeliver;
     world.player.autoAccept = autoAccept ?? world.player.autoAccept;

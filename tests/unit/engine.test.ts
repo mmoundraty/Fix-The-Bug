@@ -435,6 +435,17 @@ describe('agents', () => {
       expect(t.contract(contract.id).bugs.find((b) => b.id === job.bugId)!.status).toBe('fixed');
     }
   });
+  it('automatic approval also takes care of the patches that are waiting', () => {
+    const t = team();
+    hire(t, 'debugger');
+    Object.assign(t.world.jobs[0]!, { status: 'review', flawed: false });
+    const { bugId, contractId } = t.world.jobs[0]!;
+    t.do({ type: 'automation', autoDeliver: true });
+    expect(t.world.jobs.some((j) => j.status === 'review')).toBe(true);
+    t.do({ type: 'automation', autoApprove: true });
+    expect(t.world.jobs.some((j) => j.status === 'review')).toBe(false);
+    expect(t.contract(contractId).bugs.find((b) => b.id === bugId)!.status).toBe('fixed');
+  });
   it('trouble is bounded: every contract still gets finished', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const t = new Table(seed).promote(30);
