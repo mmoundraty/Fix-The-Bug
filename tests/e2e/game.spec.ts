@@ -281,6 +281,36 @@ test('asking what is wrong with a patch does not throw it away', async ({ page, 
   expect((await snapshot(page)).jobs).toContainEqual(expect.objectContaining({ id: patch.id, status: 'review' }));
 });
 
+test('an agent is hired, told to stop, sent on a break and let go', async ({ page, context }) => {
+  const errors = complaints(page);
+  await stage(context, 'level=30', 'agents=0', 'money=1000000');
+  // Missing on plain http, which is what a phone gets from a computer in the same room.
+  await page.addInitScript(() => Reflect.deleteProperty(Crypto.prototype, 'randomUUID'));
+  await page.goto('/');
+  await page.locator('[data-nav="team"]:visible').click();
+  await page.getByRole('button', { name: /^Hire/ }).first().click();
+  const file = page.getByRole('complementary', { name: /file$/ });
+  const at = async () => (await snapshot(page)).jobs.map((j) => j.bugId);
+  await expect(file.getByRole('button', { name: 'Stop' })).toBeVisible();
+  const [bug] = await at();
+  const left = (await snapshot(page)).player.money;
+  await file.getByRole('button', { name: 'Stop' }).first().click();
+  await expect.poll(at).not.toContain(bug);
+
+  await file.getByRole('button', { name: 'Take a break' }).click();
+  await expect.poll(at).toEqual([]);
+  await file.getByRole('button', { name: 'Back to work' }).click();
+  await expect.poll(async () => (await at()).length).toBe(1);
+
+  await file.getByRole('button', { name: /^Let go/ }).click();
+  await file.getByRole('button', { name: 'Say goodbye' }).click();
+  await expect(file).toHaveCount(0);
+  const { agents, jobs, player } = await snapshot(page);
+  expect([agents, jobs]).toEqual([[], []]);
+  expect(player.money).toBe((1_000_000 + left) / 2); // half of the price comes back
+  expect(errors).toEqual([]);
+});
+
 test('a double click on the board counts once', async ({ page, context }) => {
   await stage(context, 'level=8', 'agents=0');
   await page.goto('/');

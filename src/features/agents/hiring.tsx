@@ -48,13 +48,22 @@ function Position({ type, full, onHired }: { type: AgentType; full: boolean; onH
   );
 }
 
+/** A random UUID. `crypto.randomUUID` is missing on plain http, which is what a phone gets from a computer in the same room. */
+function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex.replace(/(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}
+
 function Hire({ type, blocked, onHired }: { type: AgentType; blocked: string | null; onHired: (id: string) => void }) {
   const agents = useGame((s) => s.snap.agents);
   return (
     <PriceKey
       className="mt-auto" verb="Hire" blocked={blocked} cost={hireCost({ agents }, type)} level={AGENTS[type].unlockLevel}
       // The id is chosen here so a repeated request can never hire twice.
-      order={() => ({ type: 'hire', agentType: type, agentId: crypto.randomUUID() })}
+      order={() => ({ type: 'hire', agentType: type, agentId: newId() })}
       onDone={() => {
         const newest = useGame.getState().snap.agents.at(-1);
         if (newest) onHired(newest.id);
