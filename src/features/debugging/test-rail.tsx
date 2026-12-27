@@ -6,12 +6,13 @@ import { EFFECTS } from '@/game/config/equipment';
 import type { Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { meantForOthers } from '@/lib/keys';
-import { deliver, isFixed, onEvents, send, useGame } from '@/stores/game';
-import { goToBug, nextBug, remaining } from './flow';
+import { unseen } from '@/lib/motion';
+import { sleep } from '@/lib/sleep';
+import { deliver, isFixed, onEvents, runTests, useGame } from '@/stores/game';
+import { goLater, goToBug, nextBug, remaining } from './flow';
 import css from './rail.module.css';
 import { ToolTray } from './tool-tray';
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Lamp = 'off' | 'pass' | 'fail';
 
 /** One light per bug. Running the tests walks along them; every pass is a note higher than the last. */
@@ -19,48 +20,56 @@ export function TestRail({ contract }: { contract: Contract }) {
   const pending = useGame((s) => s.pending);
   const suite = useGame((s) => s.snap.equipment.test_suite);
   const [lamps, setLamps] = useState<Record<string, Lamp>>({});
+  /** The test being looked at, while they run. */
   const [at, setAt] = useState<number | null>(null);
   const running = useRef(false);
-  const bugs = contract.bugs;
+  const rail = useRef<HTMLElement>(null);
+  const { id, bugs } = contract;
   const known = bugs.filter((b) => !b.regression).length;
   /** Tests that will fail for reasons nobody has found yet. */
   const unknown = Math.max(0, contract.bugCount - known);
   const total = bugs.length + unknown;
   const left = bugs.filter((b) => !isFixed({ pending }, contract, b)).length;
-  const green = contract.green && left === 0;
+  // The server is usually faster than the walk along the lights. The result comes at the end all the same.
+  const green = contract.green && left === 0 && at === null;
 
   const run = async () => {
     if (running.current) return;
     running.current = true;
     const step = Math.max(38, Math.min(150, 1500 / total)) / EFFECTS.testSpeed[suite]!;
+    const say = (...sound: Parameters<typeof audio.sfx>) => rail.current && !unseen(rail.current) && audio.sfx(...sound);
+    // As it is by now: repairs get confirmed and hidden bugs turn up while the walk goes on.
+    const latest = () => useGame.getState().snap.contracts.find((c) => c.seed === contract.seed) ?? contract;
     audio.sfx('compile');
     setLamps({});
-    const answer = send({ type: 'run_tests', contractId: contract.id });
+    setAt(-1);
+    const answer = runTests(contract);
     await sleep(260);
-    const seen = useGame.getState();
     for (let i = 0; i < total; i++) {
       setAt(i);
-      const bug = bugs[i];
       // The last light, and those nobody can explain, wait for the real result.
-      if (!bug || i === total - 1) await answer;
-      const pass = Boolean(bug) && isFixed(seen, contract, bug!);
+      if (i >= bugs.length || i === total - 1) await answer;
+      const found = latest().bugs.filter((b) => !bugs.some((old) => old.index === b.index));
+      const index = (bugs[i] ?? found[i - bugs.length])?.index;
+      const bug = latest().bugs.find((b) => b.index === index);
+      const pass = !!bug && isFixed(useGame.getState(), contract, bug);
       const lamp: Lamp = pass ? 'pass' : 'fail';
-      setLamps((l) => ({ ...l, [bug?.index ?? `x${i}`]: lamp }));
-      audio.sfx(pass ? 'test_pass' : 'test_fail', pass ? { pitch: ladder(Math.round((i / Math.max(1, total - 1)) * 9)) } : undefined);
+      setLamps((l) => ({ ...l, [index ?? `x${i}`]: lamp }));
+      say(pass ? 'test_pass' : 'test_fail', pass ? { pitch: ladder(Math.round((i / Math.max(1, total - 1)) * 9)) } : undefined);
       await sleep(step);
     }
     setAt(null);
     running.current = false;
-    if ((await answer)?.snapshot.contracts.find((c) => c.id === contract.id)?.green) audio.sfx('all_green');
-    else {
-      const next = nextBug(useGame.getState().snap.contracts.find((c) => c.id === contract.id) ?? contract, { fileIndex: useGame.getState().fileIndex, index: -1 });
-      if (next && useGame.getState().openBug === null) setTimeout(() => goToBug(contract, next), 500);
-    }
+    if (latest().green) return void say('all_green');
+    const next = nextBug(latest(), { fileIndex: useGame.getState().fileIndex, index: -1 });
+    if (next) goLater(contract, next, 500);
   };
   const primary = () => {
     if (green) return deliver(contract);
     if (left === 0) return void run();
-    const next = nextBug(contract, { fileIndex: useGame.getState().fileIndex, index: useGame.getState().openBug ?? -1 }, true);
+    const { fileIndex, openBug } = useGame.getState();
+    const from = { fileIndex, index: openBug ?? -1 };
+    const next = nextBug(contract, from) ?? nextBug(contract, from, true);
     if (next) goToBug(contract, next);
   };
   const press = useEffectEvent(primary);
@@ -85,16 +94,16 @@ export function TestRail({ contract }: { contract: Contract }) {
   // An agent ran them: show the result, without the ceremony.
   useEffect(
     () =>
-      onEvents((events) => {
-        const e = events.find((x) => x.type === 'tests' && x.contractId === contract.id && x.by !== 'player');
-        if (e?.type !== 'tests' || running.current) return;
-        setLamps(Object.fromEntries(remaining(contract).map((b) => [b.index, 'fail' as const])));
+      onEvents((events, { snapshot }) => {
+        if (running.current || !events.some((e) => e.type === 'tests' && e.contractId === id && e.by !== 'player')) return;
+        const tested = snapshot.contracts.find((c) => c.id === id);
+        if (tested) setLamps(Object.fromEntries(remaining(tested).map((b) => [b.index, 'fail' as const])));
       }),
-    [contract],
+    [id],
   );
 
   return (
-    <footer className={css.rail} data-green={green || undefined}>
+    <footer ref={rail} className={css.rail} data-green={green || undefined}>
       <div className={css.lamps} role="img" aria-label={`${bugs.length - left} of ${total} tests ready to pass`} data-many={total > 24 || undefined}>
         {Array.from({ length: total }, (_, i) => {
           const bug = bugs[i];

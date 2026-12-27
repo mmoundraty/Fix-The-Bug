@@ -225,6 +225,35 @@ test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page
   await expect.poll(running).toBe(true);
 });
 
+test('the tests show their result at the end, and the receipt gives way to a screen on top', async ({ page, context }) => {
+  await stage(context, 'level=3', 'agents=0');
+  await repairAll(page);
+  await page.goto('/');
+  const run = page.locator('[data-target="run-tests"]');
+  await run.waitFor();
+  await page.evaluate(`
+    window.said = [];
+    new MutationObserver(() => {
+      const now = document.querySelector('footer p').textContent;
+      if (said.at(-1) !== now) said.push(now);
+    }).observe(document.querySelector('footer'), { subtree: true, childList: true, characterData: true });
+  `);
+  await run.dblclick();
+  await expect.poll(() => page.evaluate('said')).toEqual(['Running tests', 'All tests pass']);
+
+  await page.locator('[data-target="deliver"]').click();
+  const receipt = page.getByRole('dialog', { name: /delivered$/ });
+  await expect(receipt.getByText('Paid')).toBeVisible();
+  const onTop = () => page.evaluate("document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('[role=dialog]')?.getAttribute('aria-label')");
+  expect(await onTop()).toMatch(/delivered$/);
+  await page.locator('[data-nav="shop"]:visible').click();
+  await expect.poll(onTop).toBe('Shop');
+  await page.keyboard.press('Escape');
+  await expect.poll(onTop).toMatch(/delivered$/);
+  await page.locator('[data-nav="office"]:visible').click();
+  await expect(receipt).toHaveCount(0);
+});
+
 test('asking what is wrong with a patch does not throw it away', async ({ page, context }) => {
   await stage(context, 'level=30', 'review=1');
   const { jobs, contracts } = await snapshot(page);

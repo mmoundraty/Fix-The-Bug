@@ -194,6 +194,28 @@ describe('finding the way around', () => {
     }
   });
 
+  it('does not move on by itself once the player has moved on', async () => {
+    const { store, flow, first, second, state, pass } = await twoJobs();
+    const contract = store.currentContract(state())!;
+    const elsewhere = contract.bugs.find((b) => b.fileIndex !== 0) ?? contract.bugs[1]!;
+    for (const [leave, back] of [
+      [() => store.openContract(second), () => store.openContract(first)],
+      [() => store.goTo('office'), () => store.goTo('workspace')],
+      [() => store.openOverlay('shop'), () => store.openOverlay(null)],
+    ] as const) {
+      store.openFile(0);
+      flow.goLater(contract, elsewhere, 500);
+      leave();
+      await pass(600);
+      expect(state().openBug).toBeNull();
+      back();
+    }
+    store.openFile(0);
+    flow.goLater(contract, elsewhere, 500);
+    await pass(600);
+    expect(state().openBug).toBe(elsewhere.index);
+  });
+
   it('never picks a bug whose patch waits for a verdict, nor one an agent is on', async () => {
     const { store, flow, state } = await twoJobs();
     const contract = store.currentContract(state())!;
