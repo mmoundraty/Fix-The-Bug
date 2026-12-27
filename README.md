@@ -22,7 +22,7 @@ Open http://localhost:3000. The first start creates a real PostgreSQL in `.data/
 | `npm run dev` | Development server with its own database |
 | `npm run build`, then `npm run preview` | Production build, served locally |
 | `npm run typecheck`, `npm run lint` | Static checks |
-| `npm run test:unit` | Engine, puzzles, previews, audio |
+| `npm run test:unit` | Engine, puzzles, previews, audio, the browser's store |
 | `npm run test:integration` | The server against a real PostgreSQL |
 | `npm run test:e2e` | Builds, then plays the game in Chrome |
 | `npm run sim` | Thirty days of three kinds of player, using the real engine |

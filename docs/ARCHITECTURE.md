@@ -80,6 +80,8 @@ Refusals are `{ error: { code, message, retryMs? } }`:
   time is counted from.
 - **Minigames while something else happens:** another file, a sheet on top, a second finger, a scrolling page, an agent who
   finishes the bug. The browser tests in `tests/e2e` hold these cases.
+- **Small screens.** The page itself never scrolls (`overflow: hidden`), so whatever a sheet cuts off is lost to the player
+  without any scrollbar to tell. The size tests in `game.spec.ts` look inside the sheets for this reason.
 
 Adding a bug type: a puzzle in `src/game/puzzles`, a component in `src/features/minigames`, a solver in `tests/e2e/solvers`
 and a row in `src/game/config/bugs.ts`. Rules are in [BUG_TYPES](BUG_TYPES.md).

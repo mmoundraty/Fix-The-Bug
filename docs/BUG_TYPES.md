@@ -21,6 +21,8 @@ relief. The numbers (unlock level, par time, colour) live in `src/game/config/bu
 - The bug's colour (`var(--tint)`) marks what belongs to the puzzle. Colour is never the only signal: use shape too.
 - No paragraphs. The bench header already shows the name and one sentence. If a mechanic needs more, redesign it.
 - The surface is 330 to 860 px wide and at most about 380 px tall (440 on phones). Touch targets are at least 40 px.
+- On phones the code is only 180 to 300 px high, so a puzzle is rarely in sight as a whole. Whatever is dragged to the edge
+  brings the rest along: `startDrag` does it, a mechanic with its own pointer handling calls `creep`.
 
 **Feel**
 - Dragging goes through `src/lib/drag.ts` and writes transforms to the element, never React state per frame.
@@ -33,7 +35,7 @@ relief. The numbers (unlock level, par time, colour) live in `src/game/config/bu
 - The puzzle module is pure. The server regenerates the same puzzle from the seed and runs `validate` on the answer, so
   `validate` checks the actual solution, never a flag.
 - `minMs` is roughly a third of what a very fast human needs.
-- `code()` returns 3 to 9 lines that show the damage and the repair, written in the client's vocabulary.
+- `code()` returns 3 to 12 lines (corrupted code up to 19) that show the damage and the repair, written in the client's vocabulary.
 
 ## The mechanics
 
