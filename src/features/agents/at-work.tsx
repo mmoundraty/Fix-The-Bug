@@ -2,8 +2,8 @@
 import { useMemo } from 'react';
 import { Icon } from '@/components/icons';
 import type { Agent, Job } from '@/game/types';
-import { useNow } from '@/lib/use-now';
 import { openOverlay, serverNow, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import css from './at-work.module.css';
 import { AgentAvatar, type AgentMood } from './avatar';
 import { jobPhase } from './phase';

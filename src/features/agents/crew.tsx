@@ -2,8 +2,8 @@
 import { plural } from '@/lib/format';
 import { Meter } from '@/components/meter';
 import type { Contract } from '@/game/types';
-import { useNow } from '@/lib/use-now';
 import { openOverlay, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import { AgentAvatar } from './avatar';
 import css from './crew.module.css';
 import { jobLabel, lacksCompute } from './labels';

@@ -12,8 +12,8 @@ import type { Challenge } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { compact, duration, money } from '@/lib/format';
 import { fx } from '@/lib/fx';
-import { useNow } from '@/lib/use-now';
 import { openOverlay, send, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import css from './career.module.css';
 import { Records, Specimens, Trophies } from './collections';
 

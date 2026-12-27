@@ -12,8 +12,8 @@ import { money } from '@/lib/format';
 import { meantForOthers } from '@/lib/keys';
 import { sleep } from '@/lib/sleep';
 import { COMPACT, useMedia } from '@/lib/use-media';
-import { useNow } from '@/lib/use-now';
 import { onEvents, send, serverNow, toast, useGame } from '@/stores/game';
+import { useNow } from '@/stores/use-now';
 import css from './hotfix.module.css';
 
 /**

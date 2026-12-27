@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { serverNow } from '@/stores/game';
+import { serverNow } from './game';
 
 /** The server's clock, refreshed every `ms` while the page is visible. For things that move slowly. */
 export function useNow(ms = 500): number {
