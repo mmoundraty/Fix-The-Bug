@@ -9,7 +9,7 @@ import { EFFECTS, EQUIPMENT } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { COSMETICS, OFFICE_TIERS } from '../config/office';
 import { puzzleFor } from '../puzzles';
-import { int, pick } from '../rng';
+import { createRng, hashSeed, int, pick } from '../rng';
 import { type Agent, type Contract, type Ctx, type GameEvent, GameError, type World } from '../types';
 import { agentPower, canAttempt, dispatch, reviewPatch, runTests, settle, startJob } from './agents';
 import { specFor } from './project';
@@ -73,9 +73,12 @@ function handBonus(world: World, ctx: Ctx, type: BugType): void {
   }
 }
 
+/** Luck that depends on the moment. Not `roll`: its counter also says which agent is next in line for compute. */
+const callLuck = (world: World, ctx: Ctx, tag: string) => createRng(hashSeed(world.player.seed, tag, ctx.now));
+
 function scheduleHotfix(world: World, ctx: Ctx, soon = false): void {
   const [min, max] = ECONOMY.hotfixEveryMs;
-  world.player.nextHotfixAt = ctx.now + (soon ? 60_000 : int(roll(world, 'hotfix-wait'), min, max));
+  world.player.nextHotfixAt = ctx.now + (soon ? 60_000 : int(callLuck(world, ctx, 'hotfix-wait'), min, max));
 }
 
 /** Hotfix requests come and go only while somebody is playing. */
@@ -89,7 +92,7 @@ function refreshHotfix(world: World, ctx: Ctx, wasAway: boolean, emit: Emit): vo
   if (player.hotfix) return;
   if (player.nextHotfixAt === null || wasAway) return scheduleHotfix(world, ctx, true);
   if (ctx.now < player.nextHotfixAt) return;
-  const rng = roll(world, 'hotfix');
+  const rng = callLuck(world, ctx, 'hotfix');
   const types = BUG_TYPES.filter((t) => BUGS[t].unlockLevel <= player.level);
   const type = pick(rng, types);
   const difficulty = Math.min(5, 1 + Math.floor(player.level / 22));

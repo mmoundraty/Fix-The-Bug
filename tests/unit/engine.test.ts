@@ -3,13 +3,14 @@ import { BUG_TYPES } from '@/game/config/bugs';
 import { CONTRACTS, CONTRACT_KEYS } from '@/game/config/contracts';
 import { ECONOMY } from '@/game/config/economy';
 import { EFFECTS, EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
+import { agentPower, canAttempt } from '@/game/engine/agents';
 import { composeFile, planProject, specFor } from '@/game/engine/project';
 import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
 import { type AgentType, agentXpToNext } from '@/game/config/agents';
-import { GameError } from '@/game/types';
+import { type Agent, GameError } from '@/game/types';
 import { Table } from './helpers';
 
 const code = (fn: () => unknown) => {
@@ -278,6 +279,31 @@ describe('agents', () => {
     t.do({ type: 'abandon', contractId });
     expect(t.world.jobs.some((j) => j.contractId === contractId)).toBe(false);
     expect(t.world.player.tokens).toBeCloseTo(before + owed);
+  });
+  it('take turns when compute is short, and calls do not upset the order', () => {
+    for (const seed of [1, 3]) {
+      const t = new Table(seed);
+      t.world.equipment.monitor = 4;
+      t.promote(60, 1e15);
+      Object.assign(t.world.player, { officeTier: 6, autoAccept: false, autoApprove: true });
+      for (const type of ['senior', 'intern', 'debugger', 'ui', 'refactorer', 'database'] as const) hire(t, type);
+      for (const agent of t.world.agents) agent.tiers = { ...agent.tiers, context: 4, multitask: agent.type === 'senior' ? 0 : 2 };
+      for (let i = 0; i < 6; i++) t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered' && c.kind === 'standard')!.id });
+      const could = (a: Agent) => {
+        const power = agentPower(t.world, a);
+        return t.active.some((c) => c.bugs.some((b) => b.status === 'open' && !t.world.jobs.some((j) => j.bugId === b.id) && canAttempt(a, power, b)));
+      };
+      const since = new Map(t.world.agents.map((a) => [a.id, t.now]));
+      let longest = 0;
+      for (let i = 0; i < 6 * 60; i++) {
+        t.wait(60_000).do({ type: 'sync' });
+        for (const a of t.world.agents) {
+          if (!could(a) || t.world.jobs.some((j) => j.agentId === a.id)) since.set(a.id, t.now);
+          longest = Math.max(longest, t.now - since.get(a.id)!);
+        }
+      }
+      expect(longest / 60_000, `seed ${seed}`).toBeLessThan(150);
+    }
   });
   it('stop when tokens run out and resume when they return', () => {
     const t = team();
