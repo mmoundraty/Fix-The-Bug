@@ -79,11 +79,22 @@ export async function checkPassword(password: string, stored: string): Promise<b
 /** Compared against when the email is unknown, so timing does not reveal which emails exist. */
 let decoy: Promise<string> | undefined;
 
+const sessionEnd = () => new Date(Date.now() + SESSION_DAYS * 86_400_000);
 async function openSession(userId: string): Promise<void> {
   const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  const expiresAt = sessionEnd();
   await db.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
   (await cookies()).set(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+}
+/** Whoever keeps playing stays signed in. Only an API call may set the cookie; a page that is being rendered changes nothing. */
+async function renewSession(token: string): Promise<void> {
+  const expiresAt = sessionEnd();
+  try {
+    (await cookies()).set(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  } catch {
+    return;
+  }
+  await db.session.updateMany({ where: { tokenHash: hashToken(token) }, data: { expiresAt } });
 }
 async function closeSession(): Promise<void> {
   const jar = await cookies();
@@ -108,6 +119,7 @@ export async function currentAccount(): Promise<Account | null> {
   if (!token) return null;
   const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date()) return null;
+  if (session.expiresAt.getTime() - Date.now() < (SESSION_DAYS / 2) * 86_400_000) await renewSession(token);
   return { userId: session.userId, email: session.user.email, isGuest: session.user.isGuest };
 }
 
