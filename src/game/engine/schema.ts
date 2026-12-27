@@ -39,7 +39,8 @@ export const commandSchema = z.discriminatedUnion('type', [
   command('review', { jobId: id, approve: z.boolean() }),
   command('claim_challenge', { key: z.enum(CHALLENGE_KEYS) }),
   command('automation', { autoApprove: z.boolean().optional(), autoDeliver: z.boolean().optional(), autoAccept: z.boolean().optional() }),
-  command('rename', { company: z.string().trim().min(1).max(32) }),
+  // Tabs and line breaks come along when a name is pasted, and PostgreSQL refuses to store a zero.
+  command('rename', { company: z.string().overwrite((name) => name.replace(/\p{Cc}+/gu, ' ')).trim().min(1).max(32) }),
   command('settings', {
     settings: z.strictObject({
       music: volume, sfx: volume, ui: volume,

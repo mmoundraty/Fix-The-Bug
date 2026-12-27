@@ -6,6 +6,7 @@ import { EFFECTS, EQUIPMENT, EQUIPMENT_KEYS } from '@/game/config/equipment';
 import { MAX_LEVEL } from '@/game/config/levels';
 import { agentPower, canAttempt } from '@/game/engine/agents';
 import { composeFile, planProject, specFor } from '@/game/engine/project';
+import { commandSchema } from '@/game/engine/schema';
 import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
@@ -107,6 +108,10 @@ describe('cheating and repeated requests', () => {
     expect(code(() => t.do({ type: 'buy_equipment', key: 'scrubber', tier: 3 }))).toBe('invalid');
     expect(code(() => t.do({ type: 'buy_cosmetic', key: 'decor_cat' }))).toBe('locked');
     expect(t.world.player.money).toBe(10);
+  });
+  it('a pasted company name loses its tabs, line breaks and zeros', () => {
+    expect(commandSchema.parse({ type: 'rename', company: ' Semi\tcolon\u0000& Sons\n' })).toEqual({ type: 'rename', company: 'Semi colon & Sons' });
+    expect(commandSchema.safeParse({ type: 'rename', company: '\u0000' }).success).toBe(false);
   });
   it('earns nothing when the clock runs backwards', () => {
     const t = new Table().promote(4);
