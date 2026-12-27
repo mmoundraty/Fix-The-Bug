@@ -80,6 +80,12 @@ async function checkPassword(password: string, stored: string): Promise<boolean>
 /** Compared against when the email is unknown, so timing does not reveal which emails exist. */
 let decoy: Promise<string> | undefined;
 
+async function ownerOf(email: string, password: string) {
+  const user = await db.user.findUnique({ where: { email } });
+  const ok = await checkPassword(password, user?.passwordHash ?? (await (decoy ??= hashPassword(randomBytes(12).toString('hex')))));
+  return user && ok ? user : authFailed('Wrong email or password.');
+}
+
 const sessionEnd = () => new Date(Date.now() + SESSION_DAYS * 86_400_000);
 /** Signs this browser in. Whatever session it had before ends, but not until the new one exists. */
 async function openSession(userId: string): Promise<void> {
@@ -148,7 +154,9 @@ export async function signUp(email: string, password: string): Promise<{ confirm
   if (account && !account.isGuest) {
     // The page asks again when an answer got lost. That is no reason to report a failure, unless it is another password.
     if (account.email === email) {
-      await signIn(email, password);
+      // The session stays as it is. If this answer gets lost as well, the browser still needs it.
+      if (usesSupabase) await signIn(email, password);
+      else await ownerOf(email, password);
       return { confirmEmail: false };
     }
     return authFailed('You are already signed in.');
@@ -191,10 +199,7 @@ export async function signIn(email: string, password: string): Promise<void> {
     await mirror(data.user.id, false);
     return;
   }
-  const user = await db.user.findUnique({ where: { email } });
-  const ok = await checkPassword(password, user?.passwordHash ?? (await (decoy ??= hashPassword(randomBytes(12).toString('hex')))));
-  if (!user || !ok) return authFailed('Wrong email or password.');
-  await openSession(user.id);
+  await openSession((await ownerOf(email, password)).id);
 }
 
 export async function signOut(): Promise<void> {

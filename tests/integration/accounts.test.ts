@@ -55,10 +55,13 @@ describe('built-in accounts', () => {
   });
 
   it('do not report a failure when a sign-up is only repeated', async () => {
-    await guest();
+    const { sessions } = await guest();
     const email = address();
     expect(await said(signUp(email, 'correct horse'))).toBe('done');
+    const before = await sessions();
     expect(await said(signUp(email, 'correct horse'))).toBe('done');
+    // That answer may get lost, too, and with it any new cookie.
+    expect(await sessions()).toEqual(before);
     expect(await said(signUp(email, 'battery staple'))).toBe('Wrong email or password.');
     expect(await said(signUp(address(), 'correct horse'))).toBe('You are already signed in.');
   });
