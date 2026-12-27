@@ -49,8 +49,8 @@ function Look({ id }: { id: CosmeticKey }) {
   const on = item.kind === 'decor' ? settings.decor.includes(id) : settings[item.kind] === id;
   const use = () => {
     audio.sfx('select_tool');
-    const { decor } = settings;
-    void send({ type: 'settings', settings: item.kind === 'decor' ? { decor: on ? decor.filter((d) => d !== id) : [...decor, id] } : { [item.kind]: id } });
+    // Written when its turn comes, or two quick presses would both start from the same list.
+    void send(({ settings: { decor } }) => ({ type: 'settings', settings: item.kind === 'decor' ? { decor: on ? decor.filter((d) => d !== id) : [...decor, id] } : { [item.kind]: id } }));
   };
   const face = (
     <>
