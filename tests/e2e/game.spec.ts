@@ -323,6 +323,32 @@ test.describe('by touch', () => {
   });
 });
 
+test('a puzzle whose file is lost on the way is asked for again', async ({ page, context }) => {
+  await stage(context, 'level=30', 'agents=0');
+  await retell(page, (snap) => snap.contracts.forEach((c) => c.bugs.forEach((b) => (b.type = 'infinite_loop'))));
+  let lost = 0;
+  await page.route('**/_next/static/chunks/*.js', async (route) => {
+    const response = await route.fetch();
+    if (lost >= 5 || !(await response.text()).includes('data-ring')) return route.fulfill({ response });
+    lost++;
+    return route.abort();
+  });
+  await page.goto('/');
+  await expect(page.locator('[data-ring]').first()).toBeVisible({ timeout: 20_000 });
+  expect(lost).toBe(5);
+});
+
+test('when the game breaks down, one press brings it back', async ({ page, context }) => {
+  await stage(context, 'level=8', 'agents=0');
+  await retell(page, (snap) => snap.contracts.forEach((c) => c.bugs.forEach((b) => (b.type = 'unheard_of' as never))));
+  await page.goto('/');
+  const again = page.getByRole('button', { name: 'Load it again' });
+  await expect(again).toBeVisible();
+  await page.unroute('**/api/game');
+  await again.click();
+  await expect(page.locator('[data-bug][data-state="open"]')).toHaveCount(1);
+});
+
 test('two tabs share one company', async ({ context }) => {
   await stage(context, 'level=12');
   const [a, b] = [await context.newPage(), await context.newPage()];

@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { AskForReview, AtWork } from '@/features/agents/at-work';
 import { CodeLines } from '@/features/debugging/code-lines';
-import { minigameFor } from '@/features/minigames';
+import { Arriving, minigameFor } from '@/features/minigames';
 import { GameTitle } from '@/features/minigames/corruption';
 import { OUTRO_MS } from '@/features/minigames/types';
 import { BUGS } from '@/game/config/bugs';
@@ -149,7 +149,7 @@ export function BugSection({ contract, bug, code, first, compact }: { contract: 
                     <button type="button" className="keycap keycap-dark keycap-sm" onClick={closeBug}>esc</button>
                   </header>
                 )}
-                <Suspense fallback={<div style={{ height: 300 }} />}>{game}</Suspense>
+                <Suspense fallback={<Arriving />}>{game}</Suspense>
               </div>
             )}
           </div>

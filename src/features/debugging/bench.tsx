@@ -1,7 +1,7 @@
 'use client';
 import { Suspense } from 'react';
 import { Icon } from '@/components/icons';
-import { minigameFor } from '@/features/minigames';
+import { Arriving, minigameFor } from '@/features/minigames';
 import type { MinigameProps } from '@/features/minigames/types';
 import { BUGS, type BugType } from '@/game/config/bugs';
 import css from './editor.module.css';
@@ -14,7 +14,7 @@ export function Bench({ type, solved, ...game }: MinigameProps<unknown, unknown>
   const Game = minigameFor(type);
   const def = BUGS[type];
   // eslint-disable-next-line react-hooks/static-components -- a lookup in a fixed table, not a new component
-  const play = <Suspense fallback={<div style={{ height: 300 }} />}><Game {...game} /></Suspense>;
+  const play = <Suspense fallback={<Arriving />}><Game {...game} /></Suspense>;
   return (
     <div className={css.editor} data-single>
       <div className={css.code}>
