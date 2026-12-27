@@ -1,5 +1,6 @@
 // Pointer dragging that never touches React state: handlers write transforms straight to the element.
 // Works the same for mouse, pen and touch. Elements that can be dragged need `touch-action: none`.
+import { prefersReducedMotion } from './motion';
 
 export interface DragState {
   /** Pointer position in the viewport. */
@@ -74,12 +75,17 @@ export function springTo(el: HTMLElement | SVGElement, transform: string, { ms =
   const from = getComputedStyle(el).transform;
   for (const a of el.getAnimations()) a.cancel();
   el.style.transform = transform;
-  const reduced = document.documentElement.dataset.motion === 'reduced';
-  return el.animate([{ transform: from === 'none' ? 'translate(0,0)' : from }, { transform }], { duration: reduced ? 1 : ms, easing }).finished.then(
+  return el.animate([{ transform: from === 'none' ? 'translate(0,0)' : from }, { transform }], { duration: prefersReducedMotion() ? 1 : ms, easing }).finished.then(
     () => {},
     () => {},
   );
 }
+
+/** The middle of an element, in the viewport. */
+export const center = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
 
 /** The closest target within reach, or null. */
 export function nearest<T extends { x: number; y: number }>(x: number, y: number, targets: readonly T[], reach: number): T | null {

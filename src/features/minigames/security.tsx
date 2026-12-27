@@ -64,10 +64,6 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
   };
   const canEnter = (from: number, to: number) => to >= 0 && !gaps.includes(to) && joined(spec, from, to) && (!path.current.includes(to) || to === path.current.at(-2));
 
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const later = (ms: number, run: () => void) => void timers.current.push(setTimeout(run, ms));
 
   /** Draws the loose end of the cable from the last lock to this point. */
@@ -122,14 +118,14 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     const beat = 460 / route.length;
     path.current.forEach((c, i) =>
       later(90 + i * beat, () => {
-        burst(locks.current[c]!, { count: 5, speed: 150, size: 5 });
+        fx.burstOn(locks.current[c]!, { count: 5, speed: 150, size: 5 });
         if (i % 3 === 0) audio.sfx('rotate_tick', { gain: 0.6, pitch: ladder(Math.floor(i / 3)) });
       }),
     );
     later(620, () => {
       audio.sfx('lock', { pitch: -5 });
       audio.sfx('test_pass', { pitch: 12, gain: 0.45 });
-      burst(master.current!, { count: 24, speed: 260, size: 6 });
+      fx.burstOn(master.current!, { count: 24, speed: 260, size: 6 });
     });
   };
   const change = (next: number[]) => {
@@ -140,7 +136,7 @@ export function SecurityGame({ spec, equipment, compact, onProgress, onSolve }: 
     speech.current!.textContent = `${route.length - next.length} locks open`;
     if (next.length > before) {
       audio.sfx('lock', { pitch: ladder(Math.floor((next.length / route.length) * 10)), gain: 0.62 });
-      burst(locks.current[next.at(-1)!]!, { count: 6, colors: RUST, speed: 150, size: 5 });
+      fx.burstOn(locks.current[next.at(-1)!]!, { count: 6, colors: RUST, speed: 150, size: 5 });
     } else audio.sfx(before - next.length > 1 ? 'slide' : 'drop', { gain: 0.6 });
     if (next.length === route.length) finish();
   };

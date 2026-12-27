@@ -105,10 +105,6 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
     onProgress(done / outputs.length);
     return done;
   };
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const unplug = (i: number) => {
     const c = rig.current!.cables[i]!;
     c.seated = c.live = false;
@@ -126,14 +122,14 @@ export function BrokenFunctionGame({ spec, equipment, compact, onProgress, onSol
       const done = link(i, k);
       audio.sfx('connect', { pitch: ladder(done - 1) });
       const { body, light } = PAINTS[outputs[i]!.color]!;
-      burst(socket, { count: 16, colors: [body, light, '#fff'], speed: 210, size: 5 });
-      burst(socket.parentElement!.lastElementChild!, { count: 12, colors: RUST, speed: 150, size: 6 });
+      fx.burstOn(socket, { count: 16, colors: [body, light, '#fff'], speed: 210, size: 5 });
+      fx.burstOn(socket.parentElement!.lastElementChild!, { count: 12, colors: RUST, speed: 150, size: 6 });
       if (done < outputs.length) return;
       setSolved(true);
       onSolve(plugged.current as number[]);
       rig.current!.surge();
       finale.current = setTimeout(() => {
-        burst(screen.current!, { count: 26, speed: 260, size: 6 });
+        fx.burstOn(screen.current!, { count: 26, speed: 260, size: 6 });
         audio.sfx('test_pass', { pitch: 12, gain: 0.5 });
       }, 560);
     };

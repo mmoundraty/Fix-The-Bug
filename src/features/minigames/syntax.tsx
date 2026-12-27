@@ -6,7 +6,7 @@ import { tokenize } from '@/game/code/tokenize';
 import { EFFECTS } from '@/game/config/equipment';
 import type { SyntaxSolution, SyntaxSpec } from '@/game/puzzles/syntax';
 import { audio } from '@/lib/audio';
-import { nearest, springTo, startDrag } from '@/lib/drag';
+import { center, nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { meantForOthers } from '@/lib/keys';
 import { nudge } from '@/lib/motion';
@@ -15,10 +15,6 @@ import type { MinigameProps } from './types';
 const NAMES: Record<string, string> = {
   '(': 'opening parenthesis', ')': 'closing parenthesis', '{': 'opening brace', '}': 'closing brace',
   '[': 'opening bracket', ']': 'closing bracket', ';': 'semicolon', "'": 'quote', ':': 'colon', ',': 'comma', '.': 'dot', '=': 'equals',
-};
-const center = (el: Element) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 };
 
 /** A character has fallen out of the code. Drag its keycap into the gap, or press that key on a real keyboard. */

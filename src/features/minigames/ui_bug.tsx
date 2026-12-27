@@ -4,7 +4,7 @@ import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { GRID, jobs, PAINTS, type UiBugSolution, type UiBugSpec, type UiPiece } from '@/game/puzzles/ui_bug';
 import { audio } from '@/lib/audio';
-import { nearest, springTo, startDrag } from '@/lib/drag';
+import { center, nearest, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { nudge } from '@/lib/motion';
 import { FACES } from './ui_bug-faces';
@@ -104,9 +104,9 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     const [have, want] = [slots[pieces[i]!.home]!, slots[s]!];
     const wide = have.w - want.w;
     const tall = have.h - want.h;
-    const b = outlines.current[s]!.getBoundingClientRect();
+    const { x, y } = center(outlines.current[s]!);
     audio.sfx('reject');
-    fx.floater(b.left + b.width / 2, b.top + b.height / 2, Math.abs(wide) >= Math.abs(tall) ? (wide > 0 ? 'too wide' : 'too narrow') : tall > 0 ? 'too tall' : 'too short', 'var(--color-err)');
+    fx.floater(x, y, Math.abs(wide) >= Math.abs(tall) ? (wide > 0 ? 'too wide' : 'too narrow') : tall > 0 ? 'too tall' : 'too short', 'var(--color-err)');
     void springTo(el, css3(back.x, back.y, back.turn), { ms: 240 });
   };
   const repaint = (i: number, x: number, y: number) => {
@@ -182,10 +182,10 @@ export function UiBugGame({ spec, equipment, onProgress, onSolve }: MinigameProp
     if (act !== 'broken' || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.currentTarget;
     if (e.key === 'Enter' || e.key === ' ') {
-      const b = el.getBoundingClientRect();
+      const { x, y } = center(el);
       e.preventDefault();
       e.stopPropagation();
-      return tap(i, b.left + b.width / 2, b.top + b.height / 2);
+      return tap(i, x, y);
     }
     const step = ARROWS[e.key];
     if (!step || !loose[i]) return;

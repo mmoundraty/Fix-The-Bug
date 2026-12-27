@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { crittersOn } from '@/game/config/economy';
 import type { Contract } from '@/game/types';
 import { audio } from '@/lib/audio';
+import { center } from '@/lib/drag';
 import { money } from '@/lib/format';
 import { fx } from '@/lib/fx';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -103,8 +104,7 @@ function Critter({ shell: [light, dark], contractId, onGone }: { shell: readonly
 
   const squash = () => {
     if (flat) return;
-    const r = el.current!.getBoundingClientRect();
-    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const { x, y } = center(el.current!);
     setFlat(true);
     audio.sfx('squash');
     fx.burst(x, y, { count: 16, colors: [light, dark, '#fff2c4'], speed: 210, size: 6 });

@@ -4,7 +4,7 @@ import { Icon } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { helped, lacking, type PerformanceSolution, type PerformanceSpec, SEATS, throughput } from '@/game/puzzles/performance';
 import { audio } from '@/lib/audio';
-import { springTo, startDrag } from '@/lib/drag';
+import { center, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { nudge } from '@/lib/motion';
 import { type Line, lineSize, runFlow } from './performance-flow';
@@ -24,10 +24,6 @@ const GEAR = Array.from({ length: 8 }, (_, k) =>
     return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
   }).join('L')).join('L');
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
-const centre = (el: Element) => {
-  const b = el.getBoundingClientRect();
-  return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-};
 const shake = (el: Element | null) => nudge(el, [0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px` })), { duration: 220 });
 
 /** A worker. It turns while there is something to do, and stands still if nobody needs it. */
@@ -90,7 +86,7 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
   };
   /** A worker who has left `rest` behind arrives somewhere. */
   const arrive = async (rest: number[], to: number, ms: number) => {
-    await springTo(carried.current!, at(centre(peg(to, rest))), { ms });
+    await springTo(carried.current!, at(center(peg(to, rest))), { ms });
     // Closed in the meantime.
     if (!root.current) return;
     setHand(null);
@@ -98,7 +94,7 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     setCrew(next);
     if (to === BENCH) audio.sfx('drop');
     else {
-      const { x, y } = centre(peg(to, rest));
+      const { x, y } = center(peg(to, rest));
       audio.sfx('snap', { pitch: next[to]! * 2 - 5 });
       fx.burst(x, y, { count: 12, colors: ['#ffd35e', '#fff0bd', '#c9921f'], speed: 190 });
     }
@@ -131,7 +127,7 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
     }
     const rest = from === BENCH ? crew : crew.with(from, crew[from]! - 1);
     for (const a of carried.current!.getAnimations()) a.cancel();
-    carried.current!.style.transform = at(centre(peg(from, rest)));
+    carried.current!.style.transform = at(center(peg(from, rest)));
     setHand(from);
     setCrew(rest);
     void arrive(rest, to, 170);
@@ -168,13 +164,13 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
       onMove({ x, y }) {
         // Measured every time: the page can scroll underneath.
         const floor = line.current!.getBoundingClientRect();
-        const spots = stages.map((_, i) => centre(bodies.current[i]!));
+        const spots = stages.map((_, i) => center(bodies.current[i]!));
         // Anywhere below the line is the bench. On the line it is whichever machine is closest.
         const beside = y < floor.top - reach || x < floor.left - reach || x > floor.right + reach;
         const far = spots.map((s) => Math.abs(s.x - x));
         mark(y > floor.bottom + 16 ? BENCH : beside ? null : far.indexOf(Math.min(...far)));
         // The free peg pulls.
-        const pull = near !== null && near !== BENCH && open(near) ? centre(peg(near, rest)) : { x, y };
+        const pull = near !== null && near !== BENCH && open(near) ? center(peg(near, rest)) : { x, y };
         el.style.transform = at({ x: x + (pull.x - x) * 0.4, y: y + (pull.y - y) * 0.4 });
       },
       onEnd({ tap }, cancelled) {
@@ -187,7 +183,7 @@ export function PerformanceGame({ spec, equipment, onProgress, onSolve }: Miniga
         }
         if (!cancelled && to !== null && open(to)) return void arrive(rest, to, 90);
         audio.sfx(to === null ? 'drop' : 'reject');
-        void springTo(el, at(centre(peg(from, rest))), { ms: 170 }).then(() => {
+        void springTo(el, at(center(peg(from, rest))), { ms: 170 }).then(() => {
           setHand(null);
           setCrew(crew);
         });

@@ -43,10 +43,6 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
   const reach = REACH * EFFECTS.magnet[equipment.mouse]!;
 
   const later = (ms: number, run: () => void) => void timers.current.push(setTimeout(run, ms));
-  const burst = (el: Element, options: Parameters<typeof fx.burst>[2]) => {
-    const r = el.getBoundingClientRect();
-    fx.burst(r.left + r.width / 2, r.top + r.height / 2, options);
-  };
   const clips = (k: number) => [...bench.current!.querySelectorAll<HTMLElement>(`[data-joint="${k}"]`)];
   /** How far a package has to travel from its place in the tray. */
   const offset = (i: number, h: number | null) => {
@@ -100,7 +96,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
       later(70 + n * 90, () => {
         audio.sfx('connect', { pitch: ladder(held - fresh.length + n - heldAtFirst) });
         const gives = k ? (chain[k - 1] ?? tray[next[holes.indexOf(k - 1)]!])!.gives : source;
-        for (const clip of clips(k)) burst(clip, { count: 13, colors: jointColors(gives), speed: 200, size: 5 });
+        for (const clip of clips(k)) fx.burstOn(clip, { count: 13, colors: jointColors(gives), speed: 200, size: 5 });
       }),
     );
     if (after.some((j, k) => j === 'wrong' && before[k] !== 'wrong')) later(90, () => audio.sfx('reject', { gain: 0.7 }));
@@ -109,7 +105,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     setSolved(true);
     onSolve(next as number[]);
     later(600, () => {
-      burst(screen.current!, { count: 26, speed: 260, size: 6 });
+      fx.burstOn(screen.current!, { count: 26, speed: 260, size: 6 });
       audio.sfx('test_pass', { pitch: 12, gain: 0.5 });
     });
   };
@@ -130,7 +126,7 @@ export function DependencyGame({ spec, equipment, compact, onProgress, onSolve }
     }
     const other = seated[h] ?? null;
     let next = put(seated, i, h);
-    if (other === null) burst(cells.current[h]!, { count: 9, colors: RUST, speed: 150, size: 5 });
+    if (other === null) fx.burstOn(cells.current[h]!, { count: 9, colors: RUST, speed: 150, size: 5 });
     else {
       // Whoever sat here trades places if it can.
       const trade = from !== null && next[from] === null && clash(other, from) < 0 ? from : null;

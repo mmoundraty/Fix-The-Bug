@@ -4,7 +4,7 @@ import { Icon, tracePixels } from '@/components/icons';
 import { EFFECTS } from '@/game/config/equipment';
 import { type DataMismatchSolution, type DataMismatchSpec, type Kind, data_mismatch, dataMismatchRows, kindOf } from '@/game/puzzles/data_mismatch';
 import { audio } from '@/lib/audio';
-import { springTo, startDrag } from '@/lib/drag';
+import { center, springTo, startDrag } from '@/lib/drag';
 import { fx } from '@/lib/fx';
 import { nudge, prefersReducedMotion } from '@/lib/motion';
 import css from './data_mismatch.module.css';
@@ -37,10 +37,6 @@ const FLICK = 180;
 /** The pull of a free cell, in px. */
 const REACH = 80;
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
-const center = (el: Element) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
 
 /** Values lie around in a heap. Flick each one up into the column for its kind until they form a table. */
 export function DataMismatchGame({ spec, equipment, onProgress, onSolve }: MinigameProps<DataMismatchSpec, DataMismatchSolution>) {

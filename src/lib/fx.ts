@@ -1,5 +1,6 @@
 // One full-screen particle canvas shared by the whole game. Particles are square and unsmoothed to
 // match the pixel theme. The loop runs only while something is alive.
+import { center } from './drag';
 import { prefersReducedMotion } from './motion';
 
 interface Particle {
@@ -113,11 +114,15 @@ export const fx = {
       });
     }
   },
+  /** The same from the middle of an element. */
+  burstOn(el: Element, options?: BurstOptions) {
+    const { x, y } = center(el);
+    fx.burst(x, y, options);
+  },
   /** Coins (or tokens) that fly from a point to an element, usually a HUD counter. */
   collect(x: number, y: number, target: Element | null, { count = 8, color = '#ffd35e', onArrive }: { count?: number; color?: string; onArrive?: (index: number) => void } = {}) {
     if (!target || prefersReducedMotion()) return onArrive?.(0);
-    const box = target.getBoundingClientRect();
-    const goal = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const goal = center(target);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = 90 + Math.random() * 190;
