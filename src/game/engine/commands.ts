@@ -15,7 +15,7 @@ import { agentPower, canAttempt, dispatch, reviewPatch, runTests, settle, startJ
 import { specFor } from './project';
 import { type Emit, addXp, challengeReward, checkAchievements, comboWindow, count, deliver, earn, fixBug } from './rewards';
 import type { Command } from './schema';
-import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, offers, openBugs, roll, startContract } from './world';
+import { activeContracts, cancelJob, contractSlots, endContract, fillBoard, hotfixEnds, isHeld, offers, openBugs, roll, startContract } from './world';
 
 type Run<T extends Command['type']> = (world: World, ctx: Ctx, command: Extract<Command, { type: T }>, emit: Emit) => void;
 
@@ -140,7 +140,7 @@ const COMMANDS: { [T in Command['type']]: Run<T> } = {
     if (every && ++world.player.multiFixCharge >= every) {
       const spare = activeContracts(world)
         .flatMap((c) => openBugs(c).map((b) => ({ c, b })))
-        .filter(({ c, b }) => c.kind !== 'tutorial' && b.claimedAt === null)
+        .filter(({ c, b }) => c.kind !== 'tutorial' && !isHeld(b, ctx.now))
         .sort((x, y) => Number(y.b.type === bug.type) - Number(x.b.type === bug.type) || x.b.difficulty - y.b.difficulty)[0];
       if (spare) {
         world.player.multiFixCharge = 0;

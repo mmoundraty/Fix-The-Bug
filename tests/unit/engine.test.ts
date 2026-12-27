@@ -169,6 +169,24 @@ describe('contracts', () => {
   });
 });
 
+describe('equipment and experience', () => {
+  it('the tool that repairs a second bug reaches those the player forgot on the bench', () => {
+    const t = new Table(3).promote(60);
+    t.world.equipment.multi_fix = 3;
+    t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered' && c.bugCount >= 6)!.id });
+    const { id } = t.active[0]!;
+    const open = () => t.contract(id).bugs.filter((b) => b.status === 'open');
+    const [first, second, ...rest] = open();
+    for (const bug of rest) t.do({ type: 'claim', contractId: id, bugId: bug.id });
+    const bonus = () => [first!, second!].flatMap((bug) => t.fix(t.contract(id), bug)).filter((e) => e.type === 'repaired' && e.bonus).length;
+    const saved = structuredClone(t.world);
+    expect(bonus()).toBe(0); // in hand just now
+    t.world = saved;
+    t.wait(20 * 3_600_000);
+    expect(bonus()).toBe(1);
+  });
+});
+
 describe('puzzles', () => {
   const equipment = Object.fromEntries(EQUIPMENT_KEYS.map((k) => [k, 0])) as Record<(typeof EQUIPMENT_KEYS)[number], number>;
   it.each(BUG_TYPES)('%s: every seed is solvable, stable and rejects nonsense', (type) => {

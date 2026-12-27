@@ -5,7 +5,7 @@ import { EFFECTS, EQUIPMENT_KEYS } from '../config/equipment';
 import { FEATURES } from '../config/levels';
 import { DEFAULT_COSMETICS } from '../config/office';
 import { type Rng, chance, createRng, float, hashSeed, int, pick, weighted } from '../rng';
-import type { Contract, ContractKind, Ctx, Hotfix, Job, Stats, World } from '../types';
+import type { Bug, Contract, ContractKind, Ctx, Hotfix, Job, Stats, World } from '../types';
 import { planProject } from './project';
 
 /** A fresh, reproducible random stream for one decision. */
@@ -26,6 +26,8 @@ export const offers = (w: World) => w.contracts.filter((c) => c.status === 'offe
 export const contractSlots = (w: Pick<World, 'equipment'>) => EFFECTS.contractSlots[w.equipment.monitor]!;
 export const tokenCap = (w: Pick<World, 'equipment'>) => EFFECTS.tokenCap[w.equipment.server]!;
 export const openBugs = (c: Contract) => c.bugs.filter((b) => b.status === 'open');
+/** In the player's hands. A tab that was closed never gives its bug back, so this runs out. */
+export const isHeld = (b: Pick<Bug, 'claimedAt'>, at: number) => b.claimedAt !== null && at - b.claimedAt < ECONOMY.claimMs;
 /** When a call on offer, or one already taken, runs out. */
 export const hotfixEnds = (h: Hotfix) => (h.takenAt === null ? h.expiresAt : h.takenAt + ECONOMY.claimMs);
 export const hasHidden = (c: Contract) => c.bugs.some((b) => b.status === 'hidden');

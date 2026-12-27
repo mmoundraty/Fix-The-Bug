@@ -8,7 +8,7 @@ import { FEATURES } from '../config/levels';
 import { chance, createRng, float, hashSeed, int, weighted } from '../rng';
 import type { Agent, AwayReport, Bug, Contract, Ctx, GameEvent, Job, JobKind, World } from '../types';
 import { type Emit, addXp, checkAchievements, count, deliver, earn, fixBug, refreshChallenges } from './rewards';
-import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, offers, openBugs, roll, startContract, tokenCap } from './world';
+import { activeContracts, contractSlots, endJob, fillBoard, hasHidden, isHeld, offers, openBugs, roll, startContract, tokenCap } from './world';
 
 const working = (type: AgentType) => (w: Pick<World, 'agents'>) => w.agents.some((a) => a.type === type && !a.paused);
 export const hasOrchestrator = working('orchestrator');
@@ -84,7 +84,7 @@ const openWork = (world: World, busy: Set<string>, at: number, away: boolean): W
     .filter((c) => c.status === 'active' && c.kind !== 'tutorial')
     .map((contract) => {
       const open = openBugs(contract);
-      return { contract, left: open.length, free: open.filter((b) => !busy.has(b.id) && (away || b.claimedAt === null || at - b.claimedAt >= ECONOMY.claimMs)) };
+      return { contract, left: open.length, free: open.filter((b) => !busy.has(b.id) && (away || !isHeld(b, at))) };
     });
 
 function nextTask(world: World, agent: Agent, power: AgentPower, work: Work[], busy: Set<string>): Task | null {
