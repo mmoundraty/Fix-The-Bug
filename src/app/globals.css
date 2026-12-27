@@ -121,8 +121,7 @@
   .keycap:hover:not(:disabled) {
     filter: brightness(1.06);
   }
-  .keycap:active:not(:disabled),
-  .keycap[data-pressed='true'] {
+  .keycap:active:not(:disabled) {
     --depth: 1px;
     transform: translateY(4px);
   }
@@ -172,11 +171,6 @@
     border-radius: 9px;
   }
 
-  .panel {
-    background: var(--color-bay);
-    border: 1px solid var(--color-seam);
-    border-radius: 6px;
-  }
   .hud {
     font-family: var(--font-hud);
     letter-spacing: 0;

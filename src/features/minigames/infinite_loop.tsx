@@ -219,7 +219,7 @@ export function InfiniteLoopGame({ spec, equipment, compact, onProgress, onSolve
           <path d={Array.from({ length: 11 }, (_, k) => spoke(((k + 1) * Math.PI) / 6, radius - 6.5, radius - 6)).join('')} className={css.rivets} style={{ '--z': '1.5px' } as React.CSSProperties} />
           <path d={`M${radius - 14} -8l12 8l-12 8z`} className={css.arrow} />
         </g>
-        {rings.map((ring, i) => (
+        {rings.map((_, i) => (
           <g key={i} ref={(el) => void (sides.current[i] = el)} className={css.ring} data-open={isOpen(i) || undefined} style={{ '--i': i } as React.CSSProperties}>
             <Side d={ringPath(hub + i * pitch + GROOVE, hub + (i + 1) * pitch - GROOVE, SLOT)} />
           </g>
