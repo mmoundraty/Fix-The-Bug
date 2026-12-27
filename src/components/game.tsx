@@ -108,7 +108,8 @@ function useUpkeep() {
   const { music, sfx, ui } = settings;
   useEffect(() => audio.setVolumes({ music, sfx, ui }), [music, sfx, ui]);
   useEffect(() => audio.setScene(scene), [scene]);
-  useEffect(() => {
+  // Before the first frame, and before anything on screen asks how much it may move.
+  useLayoutEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
     const apply = () => {
       const reduced = settings.motion === 'reduced' || (settings.motion === 'auto' && query.matches);
@@ -118,7 +119,7 @@ function useUpkeep() {
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
   }, [settings.motion]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
   useEffect(() => {
