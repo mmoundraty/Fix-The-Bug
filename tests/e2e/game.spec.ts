@@ -337,6 +337,25 @@ test('a verdict leaves at once, too', async ({ page, context }) => {
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
 });
 
+test('signing in waits for the guest that the first touch is creating', async ({ page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/auth', async (route) => {
+    const { type } = route.request().postDataJSON() as { type: string };
+    asked.push(type);
+    // A guest who arrived after the sign-in would take its place in this browser.
+    if (type === 'guest') await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+    asked.push(`${type} done`);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('input[name="email"]').fill('nobody@example.com');
+  await page.locator('input[name="password"]').fill('correct horse battery');
+  await page.locator('form').getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Wrong email or password.')).toBeVisible();
+  expect(asked.slice(0, 3)).toEqual(['guest', 'guest done', 'sign_in']);
+});
+
 test('asking what is wrong with a patch does not throw it away', async ({ page, context }) => {
   await stage(context, 'level=30', 'review=1');
   const { jobs, contracts } = await snapshot(page);
