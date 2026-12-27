@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EQUIPMENT } from '@/game/config/equipment';
 import { specFor } from '@/game/engine/project';
 import type { Command } from '@/game/engine/schema';
 import { toSnapshot } from '@/game/engine/snapshot';
@@ -12,8 +13,8 @@ type Store = typeof import('@/stores/game');
 async function browser(table = new Table()) {
   vi.resetModules();
   const sent: string[] = [];
-  /** Set to hold back or replace the answer to one kind of command. */
-  const net: { slow: Record<string, number>; fail: Set<string> } = { slow: {}, fail: new Set() };
+  /** Set to hold back or replace the answer to one kind of command. `lose` and `cut` happen once, after the server has done its work. */
+  const net = { slow: {} as Record<string, number>, fail: new Set<string>(), lose: new Set<string>(), cut: new Set<string>() };
   vi.stubGlobal('document', { hidden: false });
   vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
     const command = JSON.parse(init.body) as Command | { type: 'guest' };
@@ -33,16 +34,18 @@ async function browser(table = new Table()) {
     const wait = net.slow[command.type];
     delete net.slow[command.type];
     if (wait) await new Promise((r) => setTimeout(r, wait));
-    return answer;
+    if (net.lose.delete(command.type)) throw new TypeError('Failed to fetch');
+    return net.cut.delete(command.type) ? new Response('{"snap') : answer;
   });
   const store: Store = await import('@/stores/game');
+  const flow = await import('@/features/debugging/flow');
   const money = () => store.useGame.getState().snap.player.money;
   /** Lets `ms` pass for the browser and for the server. */
   const pass = async (ms: number) => {
     table.wait(ms);
     await vi.advanceTimersByTimeAsync(ms);
   };
-  return { store, table, sent, net, money, pass };
+  return { store, flow, table, sent, net, money, pass };
 }
 /** Somebody further into the game, whose page has just loaded. */
 async function veteran(level: number) {
@@ -138,6 +141,134 @@ describe('talking to the server', () => {
     // Nobody fixed it: it is gone soon after it ran out.
     await pass(125_000);
     expect(store.useGame.getState().snap.player.hotfix).toBeNull();
+  });
+});
+
+describe('finding the way around', () => {
+  /** Two contracts on the desk, the first one open. */
+  async function twoJobs() {
+    const b = await veteran(30);
+    b.table.world.equipment.monitor = 1;
+    const offers = b.table.world.contracts.filter((c) => c.status === 'offered' && c.kind === 'standard').slice(0, 2);
+    for (const { id } of offers) await Promise.all([b.store.send({ type: 'accept', contractId: id }), b.pass(50)]);
+    const [first, second] = offers.map((c) => c.id) as [string, string];
+    b.store.openContract(first);
+    const state = () => b.store.useGame.getState();
+    return { ...b, first, second, state };
+  }
+
+  it('goes on with the other contract once the open one is gone', async () => {
+    const { store, first, second, state, pass } = await twoJobs();
+    void store.send({ type: 'abandon', contractId: first });
+    await pass(100);
+    expect(state()).toMatchObject({ contractId: null, screen: 'office' });
+    store.goTo('workspace');
+    expect(state()).toMatchObject({ contractId: second, screen: 'workspace' });
+  });
+
+  it('keeps the puzzle in hand when the player goes where they already are', async () => {
+    const { store, first, second, state, sent, pass } = await twoJobs();
+    const bug = store.currentContract(state())!.bugs[0]!;
+    store.openBugAt(store.currentContract(state())!, bug);
+    await pass(100);
+    sent.length = 0;
+    store.openOverlay('shop');
+    store.goTo('workspace');
+    store.openOverlay('contracts');
+    store.openContract(first);
+    expect(state()).toMatchObject({ openBug: bug.index, overlay: null });
+    await pass(100);
+    expect(sent).toEqual([]);
+    store.openContract(second);
+    expect(state().openBug).toBeNull();
+    await pass(100);
+    expect(sent).toEqual(['release']);
+  });
+
+  it('puts away what lies on top when the player goes somewhere else', async () => {
+    const { store, first, state } = await twoJobs();
+    for (const leave of [() => store.goTo('office'), () => store.goTo('workspace'), () => store.openContract(first)]) {
+      store.useGame.setState({ urgent: {} as never, receipt: { contract: store.currentContract(state())!, result: null, levels: [] }, away: {} as never });
+      leave();
+      expect(state()).toMatchObject({ urgent: null, receipt: null, away: null });
+    }
+  });
+
+  it('lets go of a bug that an agent has finished in the meantime', async () => {
+    const { store, table, first, state, pass } = await twoJobs();
+    const bug = store.currentContract(state())!.bugs[0]!;
+    store.openBugAt(store.currentContract(state())!, bug);
+    await pass(100);
+    Object.assign(table.contract(first).bugs.find((b) => b.id === bug.id)!, { status: 'fixed', fixedBy: 'an agent' });
+    void store.send({ type: 'sync' });
+    await pass(100);
+    expect(state().openBug).toBeNull();
+  });
+});
+
+describe('a delivery', () => {
+  /** The opening contract, repaired and tested. One more command and it is delivered. */
+  async function finished() {
+    const table = new Table();
+    const { id } = table.active[0]!;
+    for (const bug of table.active[0]!.bugs) table.fix(table.contract(id), bug);
+    table.do({ type: 'run_tests', contractId: id });
+    const b = await browser(table);
+    b.store.hydrate(toSnapshot(table.world, table.now), null);
+    const state = () => b.store.useGame.getState();
+    return { ...b, contract: b.store.currentContract(state())!, state };
+  }
+
+  it('is on the receipt with the levels it brought', async () => {
+    const { store, contract, state, pass } = await finished();
+    store.deliver(contract);
+    expect(state().receipt).toMatchObject({ contract: { id: contract.id }, result: null });
+    await pass(100);
+    expect(state().receipt).toMatchObject({ result: { contractId: contract.id, by: 'player' }, levels: [2] });
+    expect(state()).toMatchObject({ contractId: null, screen: 'office' });
+  });
+
+  it('leaves no empty receipt behind when its answer got lost', async () => {
+    const { store, contract, state, table, net, pass } = await finished();
+    net.lose.add('deliver');
+    store.deliver(contract);
+    await pass(5000);
+    expect(table.world.player.stats.contracts).toBe(1);
+    expect(state().snap.player.stats.contracts).toBe(1);
+    expect(state().receipt).toBeNull();
+  });
+
+  it('does not come back when the player has already left the receipt', async () => {
+    const { store, contract, state, net, pass } = await finished();
+    net.slow.deliver = 2000;
+    store.deliver(contract);
+    await pass(100);
+    store.goTo('office', 'contracts');
+    await pass(5000);
+    expect(state()).toMatchObject({ receipt: null, screen: 'office', overlay: 'contracts' });
+    expect(state().snap.player.stats.contracts).toBe(1);
+  });
+
+  it('by the team opens a receipt only for the contract on screen', async () => {
+    for (const watching of [true, false]) {
+      const b = await veteran(60);
+      const { id } = b.table.world.contracts.find((c) => c.status === 'offered')!;
+      await Promise.all([b.store.send({ type: 'accept', contractId: id }), b.pass(50)]);
+      b.store.openContract(id);
+      if (!watching) b.store.openOverlay('shop');
+      // The conductor sends off whatever is green.
+      b.table.world.player.money = 1e12;
+      b.table.do({ type: 'hire', agentType: 'orchestrator', agentId: b.table.uuid() });
+      const contract = b.table.contract(id);
+      for (const bug of contract.bugs) bug.status = 'fixed';
+      contract.green = true;
+      void b.store.send({ type: 'sync' });
+      await b.pass(100);
+      expect(b.table.world.player.stats.contracts).toBe(1);
+      const { receipt } = b.store.useGame.getState();
+      if (watching) expect(receipt).toMatchObject({ contract: { id }, result: { contractId: id } });
+      else expect(receipt).toBeNull();
+    }
   });
 });
 

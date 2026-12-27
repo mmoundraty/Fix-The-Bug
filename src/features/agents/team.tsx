@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Meter } from '@/components/meter';
 import { Sheet } from '@/components/sheet';
@@ -28,10 +28,8 @@ export function Team() {
   const agent = agents.find((a) => a.id === picked) ?? null;
   const pick = (id: string | null) => {
     audio.sfx('press');
-    useGame.setState({ agentId: id });
+    openOverlay('team', id);
   };
-  // Closing the screen closes the file.
-  useEffect(() => () => useGame.setState({ agentId: null }), []);
   return (
     <Sheet title="Team" onClose={() => openOverlay(null)} className={css.team} aside={<p className="hud text-sm text-ink-3">{agents.length} of {desks} desks taken</p>}>
       <div className={css.floor}>

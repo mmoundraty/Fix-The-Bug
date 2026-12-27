@@ -20,18 +20,19 @@ import css from './hotfix.module.css';
  * Now and then something breaks in production and only the player can fix it. Ignoring the pager costs nothing.
  * Stays mounted while something covers it, or half a repair and the word "ignore" would be forgotten.
  */
-export function Hotfix({ open, setOpen, covered }: { open: Call | null; setOpen: (call: Call | null) => void; covered: boolean }) {
+export function Hotfix({ covered }: { covered: boolean }) {
+  const open = useGame((s) => s.urgent);
   const call = useGame((s) => s.snap.player.hotfix);
   const [ignored, setIgnored] = useState<string | null>(null);
   const now = useNow(1000);
   useEffect(() => onEvents((events) => events.some((e) => e.type === 'hotfix') && audio.sfx('hotfix')), []);
-  if (open) return <Job call={open} covered={covered} onDone={() => setOpen(null)} />;
+  if (open) return <Job call={open} covered={covered} onDone={() => useGame.setState({ urgent: null })} />;
   if (covered || !call || call.id === ignored || (call.takenAt === null && call.expiresAt <= now)) return null;
   const take = async () => {
     audio.sfx('press');
     // Its clock starts on the server the moment it is taken, so wait for the answer.
     if (call.takenAt === null && !(await send({ type: 'take_hotfix', id: call.id }))) return;
-    setOpen(call);
+    useGame.setState({ urgent: call });
   };
   return (
     <aside className={css.pager} role="status" aria-label="Hotfix request" key={call.id}>

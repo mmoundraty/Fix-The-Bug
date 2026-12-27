@@ -15,18 +15,18 @@ const LINE_MS = 95;
 
 /** What the team did while nobody was looking, printed line by line. The server worked all of it out already. */
 export function AwayLog() {
-  const [report, setReport] = useState<AwayReport | null>(null);
+  const report = useGame((s) => s.away);
   useEffect(
     () =>
       onEvents((events) => {
         const e = events.find((x) => x.type === 'away');
         if (e?.type !== 'away') return;
-        if (e.report.fixed || e.report.contracts || e.report.troubles) setReport(e.report);
+        if (e.report.fixed || e.report.contracts || e.report.troubles) useGame.setState({ away: e.report });
         else toast('The team had nothing to do while you were away. Leave a contract open for them.', 'ai');
       }),
     [],
   );
-  return report && <Printout report={report} onClose={() => setReport(null)} />;
+  return report && <Printout key={report.awayMs} report={report} onClose={() => useGame.setState({ away: null })} />;
 }
 
 function Printout({ report: r, onClose }: { report: AwayReport; onClose: () => void }) {

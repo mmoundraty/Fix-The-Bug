@@ -6,7 +6,7 @@ import { EFFECTS } from '@/game/config/equipment';
 import type { Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { meantForOthers } from '@/lib/keys';
-import { isFixed, onEvents, send, useGame } from '@/stores/game';
+import { deliver, isFixed, onEvents, send, useGame } from '@/stores/game';
 import { goToBug, nextBug, remaining } from './flow';
 import css from './rail.module.css';
 import { ToolTray } from './tool-tray';
@@ -15,7 +15,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Lamp = 'off' | 'pass' | 'fail';
 
 /** One light per bug. Running the tests walks along them; every pass is a note higher than the last. */
-export function TestRail({ contract, onDeliver }: { contract: Contract; onDeliver: () => void }) {
+export function TestRail({ contract }: { contract: Contract }) {
   const pending = useGame((s) => s.pending);
   const suite = useGame((s) => s.snap.equipment.test_suite);
   const [lamps, setLamps] = useState<Record<string, Lamp>>({});
@@ -58,7 +58,7 @@ export function TestRail({ contract, onDeliver }: { contract: Contract; onDelive
     }
   };
   const primary = () => {
-    if (green) return onDeliver();
+    if (green) return deliver(contract);
     if (left === 0) return void run();
     const next = nextBug(contract, { fileIndex: useGame.getState().fileIndex, index: useGame.getState().openBug ?? -1 }, true);
     if (next) goToBug(contract, next);

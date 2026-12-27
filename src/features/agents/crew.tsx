@@ -28,7 +28,7 @@ export function Crew({ contract }: { contract: Contract }) {
           const agent = agents.find((a) => a.id === job.agentId);
           return agent && (
             <li key={job.id}>
-              <button type="button" onClick={() => (useGame.setState({ agentId: agent.id }), openOverlay('team'))}>
+              <button type="button" onClick={() => openOverlay('team', agent.id)}>
                 <AgentAvatar type={agent.type} seed={agent.seed} mood={jobPhase(job, now)} size={40} />
                 <span>
                   <b>{agent.name}</b>

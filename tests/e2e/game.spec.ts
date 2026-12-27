@@ -185,6 +185,12 @@ test('keys go to the job on top, not to the work behind it', async ({ page, cont
   await expect.poll(rings).not.toBe(before);
 
   await page.locator('[data-nav="shop"]:visible').click();
+  await expect(job).toBeHidden();
+  const covered = await rings();
+  await page.evaluate('document.activeElement.blur()');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  expect(await rings()).toBe(covered);
   await page.keyboard.press('Escape');
   await expect(job).toBeVisible();
   await page.keyboard.press('Escape');

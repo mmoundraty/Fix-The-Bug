@@ -4,7 +4,7 @@ import { AgentAvatar } from '@/features/agents/avatar';
 import type { AgentType } from '@/game/config/agents';
 import { CAREER, type Unlock, unlocksAt } from '@/game/config/levels';
 import { audio } from '@/lib/audio';
-import { onEvents } from '@/stores/game';
+import { onEvents, useGame } from '@/stores/game';
 import { Icon, type IconName } from './icons';
 import css from './level-up.module.css';
 
@@ -67,8 +67,9 @@ export function LevelUp() {
     () =>
       onEvents((events) => {
         const gained = events.flatMap((e) => (e.type === 'level_up' ? [e.level] : []));
-        // The delivery screen and the away report celebrate their own.
-        if (!gained.length || events.some((e) => e.type === 'away' || (e.type === 'delivered' && e.by === 'player'))) return;
+        // An open receipt and the away report celebrate their own.
+        const { receipt } = useGame.getState();
+        if (!gained.length || events.some((e) => e.type === 'away' || e === receipt?.result)) return;
         audio.sfx('level_up');
         setLevels(gained);
       }),

@@ -33,10 +33,7 @@ export function OfficeScreen() {
           if (id === 'desk') busy ? goTo('workspace') : openOverlay('contracts');
           else openOverlay(id);
         }}
-        onAgent={(agentId) => {
-          useGame.setState({ agentId });
-          openOverlay('team');
-        }}
+        onAgent={(agentId) => openOverlay('team', agentId)}
       />
     </main>
   );

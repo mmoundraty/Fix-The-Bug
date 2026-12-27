@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AwayLog } from '@/features/agents/away-log';
 import { Team } from '@/features/agents/team';
 import { ContractBoard } from '@/features/contracts/board';
@@ -12,76 +12,55 @@ import { Settings } from '@/features/settings/settings';
 import { Guide } from '@/features/tutorial/guide';
 import { Shop } from '@/features/upgrades/shop';
 import { contractSlots } from '@/game/engine/world';
-import type { Contract, GameEvent, Hotfix as Call, Snapshot } from '@/game/types';
+import type { Snapshot } from '@/game/types';
 import { audio } from '@/lib/audio';
 import { attachFx, resize } from '@/lib/fx';
-import { type Account, activeContracts, closeBug, connect, currentContract, goTo, hydrate, onEvents, openContract, openOverlay, send, shownHealth, touch, useGame } from '@/stores/game';
+import { type Account, activeContracts, closeBug, connect, currentContract, goTo, hydrate, openContract, openOverlay, send, shownHealth, touch, useGame } from '@/stores/game';
 import css from './game.module.css';
 import { Nav, TopBar } from './hud';
 import { Icon } from './icons';
 import { LevelUp } from './level-up';
 import { attachRewards } from './rewards';
 
-type Delivered = Extract<GameEvent, { type: 'delivered' }>;
-
 export function Game({ initial, account }: { initial: Snapshot | null; account: Account | null }) {
   useState(() => hydrate(initial, account));
   const screen = useGame((s) => s.screen);
   const overlay = useGame((s) => s.overlay);
   const contract = useGame(currentContract);
-  const [shipped, setShipped] = useState<{ contract: Contract; result: Delivered | null; levels: number[] } | null>(null);
-  const [urgent, setUrgent] = useState<Call | null>(null);
-  const watching = useRef<Contract | null>(null);
-  useLayoutEffect(() => void (watching.current = screen === 'workspace' && !overlay && !urgent ? contract : null));
+  const receipt = useGame((s) => s.receipt);
+  const covered = useGame((s) => s.overlay !== null || s.receipt !== null || s.away !== null);
+  const busy = useGame((s) => s.urgent !== null) || covered;
   useUpkeep();
-
-  useEffect(
-    () =>
-      onEvents((events) => {
-        const levels = events.flatMap((e) => (e.type === 'level_up' ? [e.level] : []));
-        const mine = events.find((e) => e.type === 'delivered' && e.by === 'player');
-        if (mine?.type === 'delivered') return setShipped((s) => s && { ...s, result: mine, levels });
-        // The team shipped what the player was looking at: they get to see it work, too.
-        const seen = watching.current;
-        const team = events.find((e) => e.type === 'delivered' && e.contractId === seen?.id);
-        if (seen && team?.type === 'delivered' && !events.some((e) => e.type === 'away')) setShipped({ contract: seen, result: team, levels });
-      }),
-    [],
-  );
-  const deliver = () => {
-    if (!contract) return;
-    setShipped({ contract, result: null, levels: [] });
-    void send({ type: 'deliver', contractId: contract.id }).then((r) => r || setShipped((s) => (s?.result ? s : null)));
-  };
   const leaveDelivery = (to: 'contracts' | 'office') => {
-    setShipped(null);
     const { snap } = useGame.getState();
-    const next = activeContracts({ snap });
+    // Until the server has answered, the finished one is still on the desk.
+    const next = activeContracts({ snap }).filter((c) => c.id !== receipt?.contract.id);
     if (to === 'contracts' && next.length >= contractSlots(snap)) openContract(next[0]!.id);
     else goTo('office', to === 'contracts' ? 'contracts' : null);
-    if (!useGame.getState().snap.tutorial.done) void send({ type: 'tutorial', done: true });
+    if (!snap.tutorial.done) void send({ type: 'tutorial', done: true });
   };
-  const working = screen === 'workspace' && contract;
 
   return (
     <div className={css.game}>
       <TopBar />
       <div className={css.screen}>
-        <div className="h-full min-h-0" inert={overlay !== null || shipped !== null || urgent !== null}>
-          {working ? <Workspace contract={contract} onDeliver={deliver} /> : <OfficeScreen />}
+        <div className="h-full min-h-0" inert={busy}>
+          {screen === 'workspace' && contract ? <Workspace contract={contract} /> : <OfficeScreen />}
+        </div>
+        <Hotfix covered={covered} />
+        <div className="contents" inert={overlay !== null}>
+          {receipt && <Delivery {...receipt} onDone={leaveDelivery} />}
+          <AwayLog />
         </div>
         {overlay === 'contracts' && <ContractBoard />}
         {overlay === 'shop' && <Shop />}
         {overlay === 'team' && <Team />}
         {overlay === 'career' && <Career />}
         {(overlay === 'settings' || overlay === 'account') && <Settings account={overlay === 'account'} />}
-        <Hotfix open={urgent} setOpen={setUrgent} covered={overlay !== null || shipped !== null} />
-        {shipped && <Delivery {...shipped} onDone={leaveDelivery} />}
-        <AwayLog />
       </div>
       <Nav className={css.tabs} />
       <Toasts />
-      <Guide quiet={shipped !== null} />
+      <Guide quiet={busy} />
       <LevelUp />
       <canvas ref={attachFx} className={css.fx} aria-hidden />
     </div>

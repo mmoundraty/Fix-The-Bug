@@ -5,7 +5,7 @@ import type { Contract, GameEvent, Snapshot } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { money } from '@/lib/format';
 import { fx } from '@/lib/fx';
-import { bugKey, onEvents, toast } from '@/stores/game';
+import { bugKey, onEvents, toast, useGame } from '@/stores/game';
 
 const hud = (name: string) => document.querySelector(`[data-hud="${name}"]`);
 
@@ -51,9 +51,12 @@ function celebrate(e: GameEvent, after: Snapshot, before: Snapshot): void {
       if (e.reason === 'critter') return; // paid where it was squashed
       return pay(window.innerWidth / 2, window.innerHeight / 2, e.amount, 12);
     case 'delivered': {
-      if (e.by === 'player') return; // the delivery screen handles its own money
+      // An open receipt pays out by itself.
+      const shown = useGame.getState().receipt?.result === e;
       const agent = after.agents.find((a) => a.id === e.by);
-      toast(`${agent?.name ?? 'The pipeline'} shipped a project: +${money(e.total)}`, 'ai');
+      if (e.by !== 'player') toast(`${agent?.name ?? 'The pipeline'} shipped a project: +${money(e.total)}`, 'ai');
+      else if (!shown) toast(`Delivered: +${money(e.total)}`, 'good');
+      if (shown) return;
       fx.collect(window.innerWidth / 2, window.innerHeight - 90, hud('money'), { count: 10, onArrive: (i) => i < 4 && audio.sfx('coin', { pitch: ladder(i), gain: 0.6 }) });
       return;
     }

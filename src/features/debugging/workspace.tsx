@@ -14,7 +14,7 @@ import { TestRail } from './test-rail';
 import css from './workspace.module.css';
 
 /** Where the player spends most of the game: a broken project, their tools, and the client's app slowly coming back to life. */
-export function Workspace({ contract, onDeliver }: { contract: Contract; onDeliver: () => void }) {
+export function Workspace({ contract }: { contract: Contract }) {
   const room = useBeat<HTMLElement>();
   /** Nothing repaired yet: only the dirt and the hand holding the eraser. The rest of the screen earns its place. */
   const bare = useGame((s) => s.snap.player.stats.handFixes === 0 && Object.keys(s.pending).length === 0 && !s.snap.tutorial.done);
@@ -33,8 +33,8 @@ export function Workspace({ contract, onDeliver }: { contract: Contract; onDeliv
         <Critters key={contract.id} contract={contract} />
         <Combo />
       </div>
-      <StatusPane contract={contract} />
-      <div className={css.rail}><TestRail key={contract.seed} contract={contract} onDeliver={onDeliver} /></div>
+      <StatusPane key={contract.seed} contract={contract} />
+      <div className={css.rail}><TestRail key={contract.seed} contract={contract} /></div>
     </main>
   );
 }

@@ -3,16 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { ECONOMY } from '@/game/config/economy';
 import { contractInfo } from '@/game/engine/project';
-import type { Contract, GameEvent } from '@/game/types';
+import type { Contract } from '@/game/types';
 import { audio, ladder } from '@/lib/audio';
 import { duration, money } from '@/lib/format';
 import { fx } from '@/lib/fx';
 import { prefersReducedMotion } from '@/lib/motion';
+import type { Receipt } from '@/stores/game';
 import css from './delivery.module.css';
 import { AppPreview } from './preview';
 import { LevelCard } from '@/components/level-up';
-
-type Delivered = Extract<GameEvent, { type: 'delivered' }>;
 
 /** The product, broken on one side of the handle and working on the other. */
 function BeforeAfter({ contract }: { contract: Contract }) {
@@ -65,7 +64,7 @@ function BeforeAfter({ contract }: { contract: Contract }) {
 }
 
 /** The pay-off: the finished product, then an itemised receipt, then the stamp. */
-export function Delivery({ contract, result, levels, onDone }: { contract: Contract; result: Delivered | null; levels: readonly number[]; onDone: (to: 'contracts' | 'office') => void }) {
+export function Delivery({ contract, result, levels, onDone }: Receipt & { onDone: (to: 'contracts' | 'office') => void }) {
   const info = contractInfo(contract);
   const [shown, setShown] = useState(0);
   const total = useRef<HTMLDivElement>(null);

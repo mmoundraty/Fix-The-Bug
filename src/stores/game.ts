@@ -8,7 +8,7 @@ import type { Command } from '@/game/engine/schema';
 import { comboWindow } from '@/game/engine/rewards';
 import { toSnapshot } from '@/game/engine/snapshot';
 import { contractHealth, hotfixEnds, newWorld } from '@/game/engine/world';
-import type { Bug, Contract, GameEvent, Snapshot } from '@/game/types';
+import type { AwayReport, Bug, Contract, GameEvent, Hotfix, Snapshot } from '@/game/types';
 import type { IconName } from '@/components/icons';
 import { sleep } from '@/lib/sleep';
 
@@ -29,6 +29,13 @@ export interface CommandResult {
   snapshot: Snapshot;
   events: GameEvent[];
 }
+/** What a finished contract paid. */
+export interface Receipt {
+  contract: Contract;
+  /** Null until the server has answered. */
+  result: Extract<GameEvent, { type: 'delivered' }> | null;
+  levels: readonly number[];
+}
 export class CommandError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -47,6 +54,11 @@ interface GameState {
   overlay: Overlay | null;
   /** Whose file is open on the team screen. */
   agentId: string | null;
+  // These lie on top of the screen, under any overlay. Going somewhere else puts them away.
+  receipt: Receipt | null;
+  /** The urgent job on the bench. */
+  urgent: Hotfix | null;
+  away: AwayReport | null;
   contractId: string | null;
   fileIndex: number;
   /** `index` of the bug being repaired. */
@@ -71,7 +83,7 @@ export function localSnapshot(): Snapshot {
 export const useGame = create<GameState>(() => {
   const snap = localSnapshot();
   return {
-    snap, live: false, account: null, offset: 0, link: 'ok', screen: 'workspace', overlay: null, agentId: null,
+    snap, live: false, account: null, offset: 0, link: 'ok', screen: 'workspace', overlay: null, agentId: null, receipt: null, urgent: null, away: null,
     contractId: snap.contracts.find((c) => c.status === 'active')?.id ?? null, fileIndex: 0, openBug: null,
     pending: {}, partial: null, toasts: [],
   };
@@ -168,19 +180,34 @@ function begin(): Promise<void> {
   }));
 }
 
+/** The player's delivery fills in the receipt that is already open. The team's opens one if it was on screen: the player gets to see it work, too. */
+function receiptAfter(s: GameState, events: readonly GameEvent[]): Receipt | null {
+  const watched = s.screen === 'workspace' && !s.overlay && !s.urgent && !events.some((e) => e.type === 'away');
+  const contract = s.receipt?.contract ?? (watched ? currentContract(s) : null);
+  const result = events.find((e) => e.type === 'delivered' && e.contractId === contract?.id);
+  if (!contract || result?.type !== 'delivered') return s.receipt;
+  return { contract, result, levels: events.flatMap((e) => (e.type === 'level_up' ? [e.level] : [])) };
+}
+
 function accept(result: CommandResult): void {
   const before = get().snap;
-  const { snapshot } = result;
+  const { snapshot, events } = result;
   set((s) => {
-    const next: Partial<GameState> = { snap: snapshot, live: true, offset: snapshot.now - Date.now() };
     // Server caught up: drop optimistic marks it has confirmed or that belong to finished contracts.
     const open = new Set(snapshot.contracts.flatMap((c) => c.bugs.filter((b) => b.status !== 'fixed').map((b) => bugKey(c, b))));
-    next.pending = Object.fromEntries(Object.entries(s.pending).filter(([key]) => open.has(key)));
-    if (!s.live) next.contractId = snapshot.contracts.find((c) => c.status === 'active')?.id ?? null;
-    else if (s.contractId && !snapshot.contracts.some((c) => c.id === s.contractId && c.status === 'active')) Object.assign(next, { contractId: null, openBug: null, partial: null });
+    const pending = Object.fromEntries(Object.entries(s.pending).filter(([key]) => open.has(key)));
+    const next: Partial<GameState> = { snap: snapshot, live: true, offset: snapshot.now - Date.now(), pending, receipt: receiptAfter(s, events) };
+    const active = activeContracts({ snap: snapshot });
+    // The first answer replaces the opening contract with the server's copy, which has another id.
+    const contract = s.live ? active.find((c) => c.id === s.contractId) : active[0];
+    if (!contract) return { ...next, screen: 'office', contractId: null, openBug: null, partial: null };
+    next.contractId = contract.id;
+    // An agent finished what the player was holding. If the player was finished too, the bug closes after its last flourish.
+    const inHand = contract.bugs.find((b) => b.index === s.openBug);
+    if (inHand?.status === 'fixed' && inHand.fixedBy !== 'player' && !(bugKey(contract, inHand) in s.pending)) Object.assign(next, { openBug: null, partial: null });
     return next;
   });
-  if (result.events.length) for (const listener of listeners) listener(result.events, result, before);
+  if (events.length) for (const listener of listeners) listener(events, result, before);
   scheduleSync();
 }
 
@@ -285,33 +312,57 @@ export function toast(text: string, tone: Toast['tone'] = 'info', extra: Pick<To
   setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3600);
 }
 
-export const goTo = (screen: Screen, overlay: Overlay | null = null) => {
-  closeBug();
-  set({ screen, overlay });
-};
-export const openOverlay = (overlay: Overlay | null) => set({ overlay });
-export function openContract(contractId: string, fileIndex = 0): void {
-  closeBug();
-  set({ contractId, fileIndex, screen: 'workspace', overlay: null });
+const NOTHING_ON_TOP = { overlay: null, agentId: null, receipt: null, urgent: null, away: null } as const;
+
+/** Whoever goes where they already are keeps the work in their hands. */
+export function goTo(screen: Screen, overlay: Overlay | null = null): void {
+  if (screen !== get().screen) closeBug();
+  // The contract that was open may be finished. Carry on with another one.
+  if (screen === 'workspace' && !currentContract(get())) set({ contractId: activeContracts(get())[0]?.id ?? null, fileIndex: 0 });
+  set({ ...NOTHING_ON_TOP, screen, overlay });
+}
+/** `agentId` opens the team screen on that agent's file. */
+export const openOverlay = (overlay: Overlay | null, agentId: string | null = null) => set({ overlay, agentId });
+export function openContract(contractId: string): void {
+  if (contractId !== get().contractId) {
+    closeBug();
+    set({ contractId, fileIndex: 0 });
+  }
+  set({ ...NOTHING_ON_TOP, screen: 'workspace' });
 }
 export function openFile(fileIndex: number): void {
   closeBug();
   set({ fileIndex });
 }
 
-/** A command about one bug, written when its turn comes. Until then the server's copy may have replaced the opening contract, ids and all. */
-const about = (contract: Contract, bug: Bug, write: (at: { contractId: string; bugId: string }, now: Bug) => Command | null): Order => (snap) => {
-  const c = snap.contracts.find((x) => x.seed === contract.seed && x.status === 'active');
-  const b = c?.bugs.find((x) => x.index === bug.index);
-  return c && b ? write({ contractId: c.id, bugId: b.id }, b) : null;
+/** A command about a contract, written when its turn comes. Until then the server's copy may have replaced the opening contract, ids and all. */
+const onContract = (contract: Contract, write: (now: Contract) => Command | null): Order => (snap) => {
+  const now = snap.contracts.find((c) => c.seed === contract.seed && c.status === 'active');
+  return now ? write(now) : null;
 };
+const onBug = (contract: Contract, bug: Bug, write: (at: { contractId: string; bugId: string }, now: Bug) => Command | null): Order =>
+  onContract(contract, (c) => {
+    const now = c.bugs.find((b) => b.index === bug.index);
+    return now ? write({ contractId: c.id, bugId: now.id }, now) : null;
+  });
+
+export const runTests = (contract: Contract) => send(onContract(contract, ({ id }) => ({ type: 'run_tests', contractId: id })));
+
+/** Shows the finished product right away. What it paid is filled in once the server has answered. */
+export function deliver(contract: Contract): void {
+  set({ receipt: { contract, result: null, levels: [] } });
+  // Still empty: it was refused, or the project had been shipped from somewhere else.
+  void send(onContract(contract, ({ id }) => ({ type: 'deliver', contractId: id }))).then(() =>
+    set(({ receipt }) => (receipt?.contract.id === contract.id && !receipt.result ? { receipt: null } : {})),
+  );
+}
 
 export function openBugAt(contract: Contract, bug: Bug): void {
   if (get().openBug === bug.index) return;
   closeBug();
   set({ openBug: bug.index, partial: null });
   // Tells the server it is in hand, so agents leave it alone and its clock starts.
-  void send(about(contract, bug, (at) => ({ type: 'claim', ...at })), { quiet: true });
+  void send(onBug(contract, bug, (at) => ({ type: 'claim', ...at })), { quiet: true });
 }
 /** Puts the current bug back without fixing it. */
 export function closeBug(): void {
@@ -321,15 +372,15 @@ export function closeBug(): void {
   const bug = contract?.bugs.find((b) => b.index === openBug);
   set({ openBug: null, partial: null });
   if (!contract || !bug || bug.status === 'fixed' || bugKey(contract, bug) in pending) return;
-  void send(about(contract, bug, (at) => ({ type: 'release', ...at })), { quiet: true });
+  void send(onBug(contract, bug, (at) => ({ type: 'release', ...at })), { quiet: true });
 }
 /** Shows the repair as done right away and sends the answer. If the server disagrees, the damage returns. */
 export function repairBug(contract: Contract, bug: Bug, solution: unknown): Promise<CommandResult | null> {
   const key = bugKey(contract, bug);
   set((s) => ({ pending: { ...s.pending, [key]: true }, partial: s.partial?.key === key ? null : s.partial }));
   // It may have been put back while it was being finished, here or in another tab. The work still counts.
-  void send(about(contract, bug, (at, { claimedAt }) => (claimedAt === null ? { type: 'claim', ...at } : null)), { quiet: true });
-  return send(about(contract, bug, (at) => ({ type: 'repair', ...at, solution }))).then((result) => {
+  void send(onBug(contract, bug, (at, { claimedAt }) => (claimedAt === null ? { type: 'claim', ...at } : null)), { quiet: true });
+  return send(onBug(contract, bug, (at) => ({ type: 'repair', ...at, solution }))).then((result) => {
     if (!result) set((s) => ({ pending: Object.fromEntries(Object.entries(s.pending).filter(([k]) => k !== key)) }));
     return result;
   });
