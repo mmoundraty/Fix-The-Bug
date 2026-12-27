@@ -12,7 +12,7 @@ export function OfficeScreen() {
   const snap = useGame((s) => s.snap);
   const { player, equipment, settings } = snap;
   const moods = useMoods();
-  const agents = useMemo(() => snap.agents.map((a, i) => ({ id: a.id, type: a.type, seed: a.seed, name: a.name, mood: moods[i] ?? ('idle' as const) })), [snap.agents, moods]);
+  const agents = useMemo(() => snap.agents.map((a) => ({ id: a.id, type: a.type, seed: a.seed, name: a.name, mood: moods[a.id] ?? ('idle' as const) })), [snap.agents, moods]);
   const busy = activeContracts({ snap }).length;
   const hotspots = useMemo(() => {
     const all: { id: OfficeHotspot; label: string; badge?: string }[] = [
@@ -44,14 +44,14 @@ function useMoods() {
   const read = () => {
     const { agents, jobs } = useGame.getState().snap;
     const now = serverNow();
-    return agents.map((a) => agentMood(a, jobs, now));
+    return Object.fromEntries(agents.map((a) => [a.id, agentMood(a, jobs, now)]));
   };
   const [moods, setMoods] = useState(read);
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.hidden) return;
       const next = read();
-      setMoods((old) => (old.join() === next.join() ? old : next));
+      setMoods((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     }, 500);
     return () => clearInterval(timer);
   }, []);
