@@ -86,6 +86,15 @@ it('the session cookie is out of reach for scripts and for plain http', async ()
   expect(jar.current.options).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
 });
 
+it('signing out works in this browser even if the service does not', async () => {
+  await startGuest();
+  service.logout = () => reply(500, { message: 'unexpected' });
+  await signOut();
+  expect(asked).toContain('logout?scope=local');
+  expect(jar.current.getAll()).toEqual([]);
+  expect(await currentAccount()).toBeNull();
+});
+
 it('an address that moved to another account locks nobody out', async () => {
   const email = `${randomUUID()}@example.com`;
   await startGuest();

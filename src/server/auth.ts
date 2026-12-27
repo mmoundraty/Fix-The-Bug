@@ -193,6 +193,7 @@ export async function signIn(email: string, password: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  if (usesSupabase) await (await supabase()).auth.signOut();
+  // Of this browser only, like the built-in accounts. The library then clears the cookie even if it cannot reach the service.
+  if (usesSupabase) await (await supabase()).auth.signOut({ scope: 'local' });
   else await closeSession();
 }
