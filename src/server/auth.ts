@@ -146,8 +146,11 @@ export async function startGuest(): Promise<void> {
 export async function signUp(email: string, password: string): Promise<{ confirmEmail: boolean }> {
   const account = await currentAccount();
   if (account && !account.isGuest) {
-    // The page asks again when an answer got lost. That is no reason to report a failure.
-    if (account.email === email) return { confirmEmail: false };
+    // The page asks again when an answer got lost. That is no reason to report a failure, unless it is another password.
+    if (account.email === email) {
+      await signIn(email, password);
+      return { confirmEmail: false };
+    }
     return authFailed('You are already signed in.');
   }
   if (usesSupabase) {

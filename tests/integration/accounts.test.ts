@@ -59,6 +59,7 @@ describe('built-in accounts', () => {
     const email = address();
     expect(await said(signUp(email, 'correct horse'))).toBe('done');
     expect(await said(signUp(email, 'correct horse'))).toBe('done');
+    expect(await said(signUp(email, 'battery staple'))).toBe('Wrong email or password.');
     expect(await said(signUp(address(), 'correct horse'))).toBe('You are already signed in.');
   });
 
