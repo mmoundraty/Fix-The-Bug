@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { AwayLog } from '@/features/agents/away-log';
+import { AwayLog, closeAway } from '@/features/agents/away-log';
 import { Team } from '@/features/agents/team';
 import { ContractBoard } from '@/features/contracts/board';
 import { Delivery } from '@/features/contracts/delivery';
@@ -122,11 +122,15 @@ function useUpkeep() {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
+  // Puts away whatever is on top, wherever the focus is. A puzzle that uses the key itself comes first.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const s = useGame.getState();
       if (s.overlay) openOverlay(null);
+      else if (s.away) closeAway();
+      else if (s.receipt) return;
+      else if (s.urgent) useGame.setState({ urgent: null });
       else if (s.openBug !== null) closeBug();
     };
     window.addEventListener('keydown', onKey);

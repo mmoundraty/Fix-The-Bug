@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { ECONOMY } from '../../src/game/config/economy';
+import { specFor } from '../../src/game/engine/project';
+import { puzzleFor } from '../../src/game/puzzles';
+import type { SecuritySpec } from '../../src/game/puzzles/security';
 import { fillGaps, scrub } from './driver';
 import { complaints, isKnown, playContract, repairAll, retell, snapshot, stage } from './play';
 
@@ -210,6 +213,39 @@ test('keys go to the job on top, not to the work behind it', async ({ page, cont
   await page.keyboard.press('Escape');
   await expect(job).toHaveCount(0);
   await expect(behind).toHaveCount(1);
+});
+
+test('escape starts the lock of an urgent job over before it puts the job down', async ({ page, context }) => {
+  await stage(context, 'level=30', 'hotfix=1', 'agents=0');
+  await retell(page, ({ player }) => player.hotfix && (player.hotfix.type = 'security'));
+  await page.goto('/');
+  await page.getByLabel('Hotfix request').getByRole('button', { name: 'Fix it' }).click();
+  const job = page.getByRole('dialog', { name: /^Hotfix for/ });
+  await job.locator('[data-field]').focus();
+  const visited = () => job.locator('[data-lock][data-on]').count();
+  const start = await visited();
+  const call = { ...(await snapshot(page)).player.hotfix!, type: 'security' } as const;
+  const spec = specFor({ key: call.key, kind: 'standard' }, call) as SecuritySpec;
+  const route = puzzleFor('security').solve(spec) as number[];
+  const by = route[start]! - route[start - 1]!;
+  await page.keyboard.press(by === 1 ? 'ArrowRight' : by === -1 ? 'ArrowLeft' : by > 0 ? 'ArrowDown' : 'ArrowUp');
+  await expect.poll(visited).toBe(start + 1);
+  await page.keyboard.press('Escape');
+  await expect.poll(visited).toBe(start);
+  await expect(job).toBeVisible();
+  // Nothing left to start over: now it means the job.
+  await page.keyboard.press('Escape');
+  await expect(job).toHaveCount(0);
+});
+
+test('escape closes the night report, wherever the focus is, and nothing behind it', async ({ page, context }) => {
+  await stage(context, 'level=30', 'away=8');
+  await page.goto('/');
+  const report = page.getByRole('dialog', { name: 'While you were away' });
+  await expect(report).toBeVisible();
+  await page.evaluate('document.activeElement.blur()');
+  await page.keyboard.press('Escape');
+  await expect(report).toHaveCount(0);
 });
 
 test('a puzzle keeps its keys, and rests while nobody can see it', async ({ page, context }) => {
@@ -503,6 +539,8 @@ test('one email belongs to one player, even when several ask for it at once', as
 });
 
 test('strangers see no workbench data and get no session from bad requests', async ({ request }) => {
-  expect((await request.post('/api/game', { data: { type: 'sync' } })).status()).toBe(401);
+  const refused = await request.post('/api/game', { data: { type: 'sync' } });
+  expect(refused.status()).toBe(401);
+  expect(refused.headers()['cache-control']).toBe('no-store');
   expect((await request.post('/api/game', { data: { type: 'give_money', amount: 1 } })).status()).toBe(422);
 });

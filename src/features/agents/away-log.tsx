@@ -27,10 +27,16 @@ export function AwayLog() {
       }),
     [],
   );
-  return report && <Printout key={report.awayMs} report={report} onClose={() => useGame.setState({ away: null })} />;
+  return report && <Printout key={report.awayMs} report={report} />;
 }
 
-function Printout({ report: r, onClose }: { report: AwayReport; onClose: () => void }) {
+export function closeAway(): void {
+  audio.sfx('coin');
+  fx.collect(window.innerWidth / 2, window.innerHeight * 0.6, document.querySelector('[data-hud="money"]'), { count: 14, onArrive: (i) => i < 5 && audio.sfx('coin', { pitch: i * 2, gain: 0.7 }) });
+  useGame.setState({ away: null });
+}
+
+function Printout({ report: r }: { report: AwayReport }) {
   const agents = useGame((s) => s.snap.agents);
   const level = useGame((s) => s.snap.player.level);
   const waiting = useGame((s) => s.snap.jobs.filter((j) => j.status === 'review').length);
@@ -60,15 +66,10 @@ function Printout({ report: r, onClose }: { report: AwayReport; onClose: () => v
     }, LINE_MS);
     return () => clearInterval(timer);
   }, [rows]);
-  const close = () => {
-    audio.sfx('coin');
-    fx.collect(window.innerWidth / 2, window.innerHeight * 0.6, document.querySelector('[data-hud="money"]'), { count: 14, onArrive: (i) => i < 5 && audio.sfx('coin', { pitch: i * 2, gain: 0.7 }) });
-    onClose();
-  };
   const late = (i: number) => ({ animationDelay: `${i * LINE_MS}ms` });
   return (
     <div className={css.room}>
-      <section ref={el} role="dialog" aria-label="While you were away" tabIndex={-1} className={css.paper} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
+      <section ref={el} role="dialog" aria-label="While you were away" tabIndex={-1} className={css.paper}>
         <h2>While you were away</h2>
         <dl>{lines.map(([name, value], i) => <div key={name} style={late(i)}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         {r.workedMs < r.awayMs - 60_000 && <p style={late(2)}>On their own they slow down, and stop after a while. The night equipment in the shop helps with both.</p>}
@@ -88,8 +89,8 @@ function Printout({ report: r, onClose }: { report: AwayReport; onClose: () => v
         <p className={css.total} data-shown={printed || undefined}><span>Earned</span><b>{money(r.money)}</b></p>
         {levels.length > 0 && <LevelCard levels={levels} shown={printed} />}
         <footer>
-          {waiting > 0 && <button type="button" className="keycap keycap-dark" onClick={() => (close(), openOverlay('team'))}><Icon name="eye" size={16} />{plural(waiting, 'patch', 'patches')} to check</button>}
-          <button type="button" className="keycap keycap-fix keycap-lg" onClick={close}>Back to work</button>
+          {waiting > 0 && <button type="button" className="keycap keycap-dark" onClick={() => (closeAway(), openOverlay('team'))}><Icon name="eye" size={16} />{plural(waiting, 'patch', 'patches')} to check</button>}
+          <button type="button" className="keycap keycap-fix keycap-lg" onClick={closeAway}>Back to work</button>
         </footer>
       </section>
     </div>
