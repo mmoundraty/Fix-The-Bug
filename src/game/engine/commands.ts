@@ -51,7 +51,8 @@ export function refundFor(world: Pick<World, 'agents'>, agent: Agent): number {
 function checkAnswer(world: World, ctx: Ctx, source: { contract: Pick<Contract, 'key' | 'kind'>; type: BugType; seed: number; difficulty: number }, startedAt: number, solution: unknown): void {
   const puzzle = puzzleFor(source.type);
   const spec = specFor(source.contract, source);
-  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - startedAt);
+  // Two hands do one thing at a time: having several open at once saves nothing.
+  const wait = puzzle.minMs(spec, world.equipment) - (ctx.now - Math.max(startedAt, world.player.lastFixAt ?? 0));
   if (wait > 0) refuse('too_fast', 'That was faster than humanly possible.', Math.ceil(wait));
   const parsed = puzzle.solution.safeParse(solution);
   if (!parsed.success || !puzzle.validate(spec, parsed.data)) refuse('invalid', 'That repair does not hold.');

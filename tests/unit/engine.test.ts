@@ -10,7 +10,7 @@ import { contractHealth, weekKey } from '@/game/engine/world';
 import { puzzleFor } from '@/game/puzzles';
 import { createRng, hashSeed } from '@/game/rng';
 import { type AgentType, agentXpToNext } from '@/game/config/agents';
-import { type Agent, GameError } from '@/game/types';
+import { type Agent, type Bug, type Contract, GameError } from '@/game/types';
 import { Table } from './helpers';
 
 const code = (fn: () => unknown) => {
@@ -61,6 +61,24 @@ describe('cheating and repeated requests', () => {
     for (const bad of [['x'], [], null, { cleared: 1 }, 'x'.repeat(5000)]) expect(code(repair(bad))).toBe('invalid');
     expect(t.world.player.money).toBe(0);
     expect(code(repair(solution))).toBe('accepted');
+  });
+  it('takes as long for many bugs held at once as for one after the other', () => {
+    const t = new Table(3).promote(40);
+    t.do({ type: 'accept', contractId: t.world.contracts.find((c) => c.status === 'offered')!.id });
+    const [contract] = t.active as [Contract];
+    const bugs = contract.bugs.filter((b) => b.status === 'open');
+    const at = (bug: Bug) => ({ contractId: contract.id, bugId: bug.id });
+    for (const bug of bugs) t.do({ type: 'claim', ...at(bug) });
+    t.wait(60_000);
+    let sooner = 0;
+    for (const bug of bugs) {
+      const repair = { type: 'repair', ...at(bug), solution: puzzleFor(bug.type).solve(specFor(contract, bug)) } as const;
+      if (bug !== bugs[0]) expect(code(() => t.do(repair))).toBe('too_fast');
+      else sooner = t.now;
+      t.wait(bug === bugs[0] ? 0 : puzzleFor(bug.type).minMs(specFor(contract, bug), t.world.equipment)).do(repair);
+    }
+    expect(t.now - sooner).toBeGreaterThan(bugs.length * 200);
+    expect(t.world.player.stats.handFixes).toBe(bugs.length);
   });
   it('pays once for a repair, a delivery and a purchase', () => {
     const t = new Table();
